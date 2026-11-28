@@ -59,6 +59,23 @@ export function useActiveFamily(): ActiveFamily | undefined {
 
 const ALL = 'ALL';
 
+/**
+ * Hand the focus to the family bar's ALL segment on the screen shown.
+ * For an action elsewhere on the screen that clears the family: it changes
+ * only the query, so the route change moves no focus (RouteEffects in
+ * src/app.tsx moves it on a path change only), and the control the reader
+ * pressed may go with what it cleared. ALL is the control that now holds the
+ * choice they made (ADR-003 Consequences; chrispezza/barback#185). Returns
+ * whether it took the focus.
+ */
+export function focusAllFamilies(doc: Document = document): boolean {
+  const all = [...doc.querySelectorAll<HTMLElement>('.family-scroll [role="group"] button')].find(
+    (segment) => segment.textContent?.trim() === ALL,
+  );
+  all?.focus();
+  return all !== undefined && doc.activeElement === all;
+}
+
 /** Segmented, single-select family bar (frontend-spec §6). */
 export function FamilyPicker() {
   const { route, url, query } = useLocation();

@@ -24,7 +24,7 @@ import {
 import { shelfIndex, type RecommendedIngredient, type ShelfIndex } from '../api/types';
 import { useIngredientSearch } from '../api/search';
 import { unlessFailed, useFamilyDrinks, useUnlockCounts, type FamilyDrinks } from '../api/unlocks';
-import { FamilyPicker, useActiveFamily } from '../components/FamilyPicker';
+import { FamilyPicker, focusAllFamilies, useActiveFamily } from '../components/FamilyPicker';
 import { ErrorLine } from '../components/ErrorLine';
 import { showToast } from '../components/toasts';
 import { ShoppingRow } from '../components/ShoppingRow';
@@ -595,7 +595,12 @@ export function Tonight() {
                   <Button
                     variant={familyBrowsable ? 'ghost' : 'secondary'}
                     size="sm"
-                    onClick={() => route('/tonight')}
+                    onClick={() => {
+                      // The query changes and this state goes with the
+                      // button: the focus goes to ALL first (#185).
+                      focusAllFamilies();
+                      route('/tonight');
+                    }}
                   >
                     Show all families
                   </Button>
