@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { Button } from '@ds/core/Button';
 import { DrinkCard } from '@ds/drinks/DrinkCard';
@@ -124,7 +124,26 @@ export function Drinks() {
     return qs ? `${path}?${qs}` : path;
   }
 
+  // The pager's ends are states, not holds: Previous on the first page and
+  // Next on the last are disabled, and look it. A press that reaches an end
+  // disables the button it came from, and Chromium blurs a focused button that
+  // gains the disabled attribute: the focus would be left on <body>, and a
+  // page change moves none (RouteEffects moves it on a path change only). The
+  // focus goes to the pager's other button instead, once the page is drawn
+  // (ADR-003 Consequences; chrispezza/barback#159).
+  const pager = useRef<HTMLDivElement>(null);
+  const pagerPressed = useRef(false);
+  useLayoutEffect(() => {
+    if (!pagerPressed.current) return;
+    pagerPressed.current = false;
+    const active = document.activeElement;
+    const lost = active === null || active === document.body || (active instanceof HTMLButtonElement && active.disabled);
+    if (!lost) return;
+    [...(pager.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((b) => !b.disabled)?.focus();
+  }, [page]);
+
   function goToPage(next: number) {
+    pagerPressed.current = true;
     route(buildUrl(next, showFavorites));
   }
 
@@ -314,7 +333,7 @@ export function Drinks() {
           <ul class="card-list">{listed?.data.map(card)}</ul>
 
           {lastPage > 1 && (
-            <div class="pager">
+            <div class="pager" ref={pager}>
               <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
                 Previous
               </Button>

@@ -36,6 +36,9 @@ export function Login() {
 
   async function onSubmit(e: SubmitEvent) {
     e.preventDefault();
+    // Held while a login is out: Return in a field still submits, and an
+    // aria-disabled button still presses, so a second try is turned away here.
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setFailure(null);
     // Only the login is tried here. Going on to `next` comes after, so a fault
@@ -82,7 +85,10 @@ export function Login() {
           />
         </label>
         {/* A real submit button: Return in either field logs in (DS Button rev. 2). */}
-        <Button type="submit" disabled={isSubmitting}>
+        {/* Held with aria-disabled, never disabled: Chromium blurs a focused
+            button that gains the disabled attribute, and the focus does not
+            come back (ADR-003 Consequences; chrispezza/barback#159). */}
+        <Button type="submit" aria-disabled={isSubmitting ? 'true' : undefined}>
           Log in
         </Button>
         {failure === 'no-answer' ? (

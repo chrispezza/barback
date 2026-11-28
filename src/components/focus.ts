@@ -1,3 +1,6 @@
+import type { RefObject } from 'preact';
+import { useLayoutEffect } from 'preact/hooks';
+
 /**
  * Focus the first target that takes it, and say whether one did. An element
  * the keyboard cannot reach by itself (a heading, the screen) is lent
@@ -50,4 +53,30 @@ export function headingTargets(line: HTMLElement): HTMLElement[] {
     return heads && (heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   });
   return [...above.reverse(), screen];
+}
+
+/**
+ * When the element `ref` holds unmounts with the focus in it, hand the focus
+ * on once the commit that took it away is done. `plan` runs as the element
+ * unmounts, while it and its neighbours are still in the document, and returns
+ * what to try, in order, once the commit has run: a target the same commit
+ * took away cannot take the focus and is passed over. Only focus that fell to
+ * <body> is moved: a reader who has moved on keeps their place.
+ */
+export function useFocusOnLeave(
+  ref: RefObject<HTMLElement>,
+  plan: (el: HTMLElement) => () => readonly HTMLElement[],
+): void {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    return () => {
+      const doc = el?.ownerDocument;
+      if (!el || !doc || !el.contains(doc.activeElement)) return;
+      const targets = plan(el);
+      // After the commit, before the browser paints.
+      queueMicrotask(() => {
+        if (doc.activeElement === null || doc.activeElement === doc.body) moveFocus(targets());
+      });
+    };
+  }, []);
 }
