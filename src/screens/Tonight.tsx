@@ -101,6 +101,12 @@ function buyNextFocusPlan(card: HTMLElement): () => HTMLElement[] {
   return () => [...(rail?.querySelectorAll<HTMLElement>('h2') ?? []), ...screenTargets(doc)];
 }
 
+/** A near miss's action, when the list can no longer be read: the headings above it. */
+function nearMissFocusPlan(box: HTMLElement): () => HTMLElement[] {
+  const headings = headingTargets(box);
+  return () => headings;
+}
+
 /**
  * A near miss's action: List it, replaced by the word Listed once the list is
  * read back. Listed is not a control, so the focus would fall to <body> with
@@ -122,13 +128,25 @@ function NearMissAction({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const pressed = useRef(false);
+  // The write is held until the list it changed is read back (onSettled in
+  // useShoppingMutation waits for that read), so once the hold ends the
+  // bottle is listed or it is not. Not listed (the write was refused, or the
+  // read failed), nothing will replace the action: the press is let go, so a
+  // listing made later from elsewhere pulls no focus here.
   useLayoutEffect(() => {
-    if (!listed || !pressed.current) return;
+    if (!pressed.current) return;
+    if (!listed) {
+      if (!held) pressed.current = false;
+      return;
+    }
     pressed.current = false;
     const doc = box.current?.ownerDocument;
     if (doc && doc.activeElement !== null && doc.activeElement !== doc.body) return;
     box.current?.querySelector<HTMLElement>('.listed-mark')?.focus({ preventScroll: true, focusVisible: false });
-  }, [listed]);
+  }, [listed, held]);
+  // A list that can no longer be read takes the action away (listKnown): the
+  // focus goes to the headings above it.
+  useFocusOnLeave(box, nearMissFocusPlan);
   return (
     <div ref={box}>
       {listed ? (
