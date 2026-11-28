@@ -12,7 +12,8 @@ pagefind: true
 
 ## Status
 
-Accepted — amended 2026-10-21 by ADR-011 (a fourth check, on the test gate).
+Accepted — amended 2026-10-21 by ADR-011 (a fourth check, on the test gate);
+amended 2026-11-28 (the free-tier driver no longer rules out CI; see ADR-011).
 
 ## Context
 
@@ -52,6 +53,10 @@ description separates it from the bad version.
 - **Records change in the open**: a wrong ADR should be amended, by a person
   who read the reason.
 - **Free-tier budget**: no CI minutes for a single-maintainer repo.
+  *Amended 2026-11-28: the repository is public, and GitHub does not meter
+  Actions minutes on public repositories, so this driver no longer rules out
+  CI. It still rules out paid minutes: if the repository goes private, the
+  workflow ADR-011 adds is the first thing to revisit.*
 
 ## Considered Options
 
@@ -92,6 +97,9 @@ We will go with **Option 3**.
   an index row, that the compose image tag matches ADR-001, and that the
   service worker still skips `/bar/` and `/search/` (ADR-007). Each failure
   names the ADR and the legal ways forward. It runs locally; there is no CI.
+  *Amended 2026-11-28: it also runs in CI, as the first step of `pnpm build`
+  (ADR-011). Records still pass a person; CI is a second catch, not a merge
+  gate, and `main` stays unprotected.*
   *Amended 2026-10-21: ADR-011 adds a fourth check, that test tooling stays in
   devDependencies and that the build still runs the unit tests.*
 
