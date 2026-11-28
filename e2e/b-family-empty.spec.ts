@@ -156,17 +156,17 @@ test.describe('Tonight, under a family that holds no drinks', () => {
 })
 
 test.describe('Tonight, under a family whose closest drink waits on a bottle a held brand does not cover', () => {
-  // Laphroaig 10 and lemon juice. The Penicillin calls Islay Scotch, which the
-  // held Laphroaig 10 covers (its direct parent; chrispezza/barback#20), so it
-  // waits on honey syrup alone. The server counts it two away (its
-  // missing_ingredients reads exact lines only, chrispezza/barback#19), so
-  // nothing in the family is one bottle away and the family's empty state
-  // shows. The staples off the shelf are already listed, so none queues.
+  // Laphroaig 10 alone. The Penicillin calls Islay Scotch, which the held
+  // Laphroaig 10 covers (its direct parent; chrispezza/barback#20), so it waits
+  // on lemon juice and honey syrup: the fewest bottles of any sour, and nothing
+  // in the family is one bottle away, so the family's empty state shows. (With
+  // lemon juice held it would be one bottle away: chrispezza/barback#219.) The
+  // staples off the shelf are already listed, so none queues.
   test.use({
     world: {
       ...defaultWorld(),
-      shelf: [I.laphroaig10, I.lemonJuice],
-      list: [I.clubSoda, I.tonic, I.simpleSyrup, I.limeJuice, I.angostura],
+      shelf: [I.laphroaig10],
+      list: [I.clubSoda, I.tonic, I.simpleSyrup, I.limeJuice, I.lemonJuice, I.angostura],
     },
   })
 
@@ -175,7 +175,7 @@ test.describe('Tonight, under a family whose closest drink waits on a bottle a h
     await expect(pour(page).getByRole('heading', { level: 2 })).toHaveText('sours you can pour · 0')
     await expect(near(page).getByRole('heading', { level: 2 })).toHaveText('sours one bottle away · 0')
     await expect(emptyTitle(page)).toHaveText('No sours pour yet')
-    await expect(emptyBody(page)).toHaveText('Add Honey syrup and one sour opens up.')
+    await expect(emptyBody(page)).toHaveText('Add Lemon juice and Honey syrup and one sour opens up.')
     await expect(page.getByText(/Islay Scotch/)).toHaveCount(0)
   })
 })

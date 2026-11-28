@@ -53,7 +53,7 @@ for (const { suffix, plural, segment, tagId, body, holdsDrinks } of [
       await expect(pour(page).getByRole('heading', { level: 2 })).toHaveText(`${plural} you can pour · 0`)
       await expect(near(page).getByRole('heading', { level: 2 })).toHaveText(`${plural} one bottle away · 0`)
       // The whole-bar status line stays whole-bar: the shelf pours plenty.
-      await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 6 one bottle away · 0 to buy')
+      await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 7 one bottle away · 0 to buy')
 
       await expect(emptyTitle(page)).toHaveText(`No ${plural} pour yet`)
       await expect(pour(page).locator('.bb-empty__body')).toHaveText(body)

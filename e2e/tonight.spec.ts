@@ -15,8 +15,9 @@ import { expect, test } from './support/test'
  * The default bar with the Whiskey Sour's optional egg white on the shelf, so
  * the can-pour and one-bottle-away server sets do not overlap (that overlap is
  * chrispezza/barback#19 and is asserted neither way here). Pours 5: Daiquiri,
- * Gimlet, Gin Tonic, Old Fashioned, Whiskey Sour. One bottle away 6: Bobby
- * Burns, Manhattan, Martini, Mojito, Negroni, Rob Roy.
+ * Gimlet, Gin Tonic, Old Fashioned, Whiskey Sour. One bottle away 7: Bobby
+ * Burns, Manhattan, Martini, Mojito, Negroni, Penicillin (counted two away
+ * upstream, chrispezza/barback#219), Rob Roy.
  */
 function tonightWorld(change?: (w: WorldSeed) => void): WorldSeed {
   const w = defaultWorld()
@@ -43,17 +44,17 @@ test.describe('dashboard status line (§9)', () => {
   test('leads with the whole-bar counts', async ({ page }) => {
     await page.goto('/tonight')
     await expect(page.getByRole('heading', { level: 1, name: 'Tonight' })).toBeVisible()
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 0 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 0 to buy')
     await expect(heading(page, 'You can pour · 5')).toBeVisible()
-    await expect(heading(page, 'One bottle away · 6')).toBeVisible()
+    await expect(heading(page, 'One bottle away · 7')).toBeVisible()
     await expect(heading(page, 'To buy · 0')).toBeVisible()
   })
 
   test('each count is a link to its section, which takes focus', async ({ page }) => {
     await page.goto('/tonight')
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 0 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 0 to buy')
     for (const [hash, count] of [
-      ['#near', '6'],
+      ['#near', '7'],
       ['#buy', '0'],
       ['#pour', '5'],
     ] as const) {
@@ -69,7 +70,7 @@ test.describe('dashboard status line (§9)', () => {
     await page.goto('/tonight?family=spirit-forward')
     await expect(heading(page, 'spirit-forward drinks you can pour · 1')).toBeVisible()
     await expect(heading(page, 'spirit-forward drinks one bottle away · 4')).toBeVisible()
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 0 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 0 to buy')
   })
 })
 
@@ -87,8 +88,9 @@ test.describe('journey 1: stock-first (§6)', () => {
     }
     await expect(pour(page).getByRole('link', { name: /^Gin Tonic/ })).toHaveCount(0)
     // The near section has answered for the family too (it held the whole-bar
-    // 6 until then), so both tag-filtered queries are on record below.
-    await expect(heading(page, 'sours one bottle away · 0')).toBeVisible()
+    // 7 until then), so both tag-filtered queries are on record below. Its one
+    // is the Penicillin, counted two away upstream (chrispezza/barback#219).
+    await expect(heading(page, 'sours one bottle away · 1')).toBeVisible()
 
     // §2: missing_ingredients composes with tag_id; ADR-002 filter parity —
     // the family narrows both sections natively, one tag-filtered query each.
@@ -109,7 +111,7 @@ test.describe('journey 1: stock-first (§6)', () => {
 
   test('near-miss cards name the one bottle they wait on', async ({ page }) => {
     await page.goto('/tonight')
-    await expect(heading(page, 'One bottle away · 6')).toBeVisible()
+    await expect(heading(page, 'One bottle away · 7')).toBeVisible()
     for (const [drink, bottle] of [
       ['Negroni', 'Campari'],
       ['Martini', 'Dry vermouth'],
@@ -173,7 +175,7 @@ test.describe('journey 3: shopping (§6, §5)', () => {
     isMobile,
   }) => {
     await page.goto('/tonight')
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 2 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 2 to buy')
     // The standing line lives in the desktop nav rail, which the phone layout
     // does not render (src/index.css: .nav-rail shows from 900px).
     if (!isMobile) await expect(page.locator('.rail-standing')).toHaveText('12 bottles · 5 pourable')
@@ -190,9 +192,9 @@ test.describe('journey 3: shopping (§6, §5)', () => {
     expect(bar.model.list.has(I.campari)).toBe(false)
 
     // Journey 3: "refreshes all counts". The Negroni now pours.
-    await expect(status(page)).toHaveText('You can pour 6 · 5 one bottle away · 1 to buy')
+    await expect(status(page)).toHaveText('You can pour 6 · 6 one bottle away · 1 to buy')
     await expect(heading(page, 'You can pour · 6')).toBeVisible()
-    await expect(heading(page, 'One bottle away · 5')).toBeVisible()
+    await expect(heading(page, 'One bottle away · 6')).toBeVisible()
     await expect(heading(page, 'To buy · 1')).toBeVisible()
     await expect(listItem(page, 'Campari')).toHaveCount(0)
     await expect(near(page).getByRole('link', { name: /^Negroni/ })).toHaveCount(0)
@@ -213,17 +215,17 @@ test.describe('journey 3: shopping (§6, §5)', () => {
     expect(bar.model.list.has(I.campari)).toBe(true)
     expect(bar.model.shelf.has(I.campari)).toBe(false)
     await expect(listItem(page, 'Campari')).toBeVisible()
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 2 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 2 to buy')
   })
 
   test('undo puts a checked-off bottle back on the list and off the shelf', async ({ page, bar }) => {
     await page.goto('/tonight')
     await listItem(page, 'Campari').click()
-    await expect(status(page)).toHaveText('You can pour 6 · 5 one bottle away · 1 to buy')
+    await expect(status(page)).toHaveText('You can pour 6 · 6 one bottle away · 1 to buy')
 
     await page.getByRole('button', { name: 'Undo' }).click()
     await expect(listItem(page, 'Campari')).toBeVisible()
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 2 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 2 to buy')
     expect(bar.model.shelf.has(I.campari)).toBe(false)
     expect(bar.model.list.has(I.campari)).toBe(true)
   })
@@ -234,7 +236,7 @@ test.describe('journey 3: shopping (§6, §5)', () => {
 
     await rail(page).getByRole('button', { name: 'Remove Campari from the list' }).click()
     await expect(listItem(page, 'Campari')).toHaveCount(0)
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 1 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 1 to buy')
     expect(bar.calls('POST').map((c) => [c.path, c.body])).toEqual([
       ['/users/1/shopping-list/batch-delete', { ingredients: [{ id: I.campari }] }],
     ])
@@ -258,7 +260,7 @@ test.describe('journey 3: counts refresh across the list (§6)', () => {
     await listItem(page, 'Tequila').click()
     await expect(listItem(page, 'Tequila')).toHaveCount(0)
     await expect(listItem(page, 'Cointreau')).toContainText('Unlocks 1')
-    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 1 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 8 one bottle away · 1 to buy')
   })
 })
 
@@ -280,7 +282,7 @@ test.describe('hierarchy-aware brands on the list (§9)', () => {
 test.describe('free-form add (§9, ADR-008)', () => {
   test('the list search lists any bottle, and a second tap takes it off', async ({ page, bar }) => {
     await page.goto('/tonight')
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 0 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 0 to buy')
 
     await rail(page).getByRole('searchbox', { name: 'Add to the list' }).fill('camp')
     const chip = rail(page).getByRole('button', { name: 'Campari', exact: true })
@@ -295,7 +297,7 @@ test.describe('free-form add (§9, ADR-008)', () => {
     await chip.click()
     await expect(listItem(page, 'Campari')).toBeVisible()
     await expect(chip).toHaveAttribute('aria-pressed', 'true')
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 1 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 1 to buy')
 
     await chip.click()
     await expect(listItem(page, 'Campari')).toHaveCount(0)

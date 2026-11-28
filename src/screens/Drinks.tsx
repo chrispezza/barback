@@ -6,14 +6,13 @@ import { MatchHeader } from '@ds/drinks/MatchHeader';
 import { RatioDevice } from '@ds/drinks/RatioDevice';
 import { EmptyState } from '@ds/feedback/EmptyState';
 import { SearchField } from '@ds/forms/SearchField';
-import { useBarId, useBars, useCocktails, useShelf } from '../api/queries';
+import { useBarId, useBars, useCocktails, useNearMissCandidates, useShelf } from '../api/queries';
 import { useCocktailSearch } from '../api/search';
 import { shelfIndex, type Cocktail, type ListResponse } from '../api/types';
 import { unlessFailed, useFamilyDrinks, useIndexPage } from '../api/unlocks';
 import { ErrorLine } from '../components/ErrorLine';
 import { FamilyPicker, useActiveFamily } from '../components/FamilyPicker';
 import {
-  NEAR_MISS_READ,
   cardIngredients,
   familyHoldsNoDrinks,
   familyNextStep,
@@ -166,15 +165,11 @@ export function Drinks() {
     1,
     hasFamilyTag,
   );
-  // One bottle away is the server's candidates trimmed to the cards that name
-  // exactly one missing bottle (chrispezza/barback#19), so it is read whole and
-  // counted after the trim, as Tonight counts it.
-  const familyNearMiss = useCocktails(
-    barId,
-    { missing_ingredients: 1, tag_id: family?.tagId },
-    NEAR_MISS_READ,
-    hasFamilyTag,
-  );
+  // One bottle away is the server's candidates (one and two lines away)
+  // trimmed to the cards that name exactly one missing bottle
+  // (chrispezza/barback#19, #219), so it is read whole and counted after the
+  // trim, as Tonight counts it.
+  const familyNearMiss = useNearMissCandidates(barId, { tag_id: family?.tagId }, hasFamilyTag);
   // GET /cocktails carries no variant flags: a card reads a held child brand
   // off the shelf (chrispezza/barback#20). Only off a shelf that answered: a
   // refetch that failed leaves the last answer in hand, and a brand taken off

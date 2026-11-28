@@ -31,7 +31,7 @@ import { expect, test } from './support/test'
 const TAP_MIN = 44
 
 /** The default bar's whole-bar counts, as e2e/harness.spec.ts reads them. */
-const STATUS = 'You can pour 5 · 6 one bottle away · 0 to buy'
+const STATUS = 'You can pour 5 · 7 one bottle away · 0 to buy'
 
 const status = (page: Page) => page.locator('.bar-status')
 const buyNext = (page: Page) => page.locator('#buy .buy-next')
@@ -59,8 +59,8 @@ function barCounting(pour: number, near: number, buy: number): WorldSeed {
       instructions: 'Shake with ice and strain.',
     })
   }
-  // The default world's trimmed one-away set is 6 (chrispezza/barback#19).
-  for (let n = 1; n <= near - 6; n += 1) {
+  // The default world's trimmed one-away set is 7 (chrispezza/barback#19, #219).
+  for (let n = 1; n <= near - 7; n += 1) {
     world.cocktails.push({
       id: 3000 + n,
       name: `House spritz ${String(n).padStart(3, '0')}`,
@@ -189,7 +189,7 @@ test.describe('Tonight’s status line', () => {
     await expect(status(page)).toHaveText(STATUS)
 
     for (const [hash, count] of [
-      ['#near', '6'],
+      ['#near', '7'],
       ['#buy', '0'],
       ['#pour', '5'],
     ] as const) {
@@ -213,7 +213,7 @@ test.describe('Tonight’s status line', () => {
     await page.goto('/tonight')
     await expect(status(page)).toHaveText(STATUS)
 
-    for (const count of ['5', '6', '0']) {
+    for (const count of ['5', '7', '0']) {
       const link = status(page).getByRole('link', { name: count, exact: true })
       for (let i = 0; i < 40 && !(await link.evaluate((el) => el === document.activeElement)); i++) {
         await page.keyboard.press('Tab')

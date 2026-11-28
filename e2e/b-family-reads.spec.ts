@@ -216,10 +216,10 @@ test.describe('a cold load that names a family, while GET /tags is on its way', 
     await page.goto('/tonight?family=sour')
     await expect(familyButton(page, 'SOUR')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('#pour h2')).toHaveText('sours you can pour · 3')
-    await expect(page.locator('#near h2')).toHaveText('sours one bottle away · 0')
+    await expect(page.locator('#near h2')).toHaveText('sours one bottle away · 1')
     await expect(page.locator('#pour .card-list > li .bb-drink__name')).toHaveText(['Daiquiri', 'Gimlet', 'Whiskey Sour'])
     // The status line above stays whole-bar (Tonight.tsx: deliberately unscoped).
-    await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 6 one bottle away · 0 to buy')
+    await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 7 one bottle away · 0 to buy')
     const landed = await now<TonightFrame>(page)
 
     // At every change from the first paint on, each section named the family
@@ -235,15 +235,17 @@ test.describe('a cold load that names a family, while GET /tags is on its way', 
   test('/tonight?family=sour asks for no section read without the sour tag', async ({ page, bar }) => {
     await page.goto('/tonight?family=sour')
     await expect(page.locator('#pour h2')).toHaveText('sours you can pour · 3')
-    await expect(page.locator('#near h2')).toHaveText('sours one bottle away · 0')
-    // ADR-002 filter parity for the two sections: one can-pour and one
-    // one-bottle-away read, each filtered by the sour tag (in either order).
+    await expect(page.locator('#near h2')).toHaveText('sours one bottle away · 1')
+    // ADR-002 filter parity for the two sections: one can-pour read and the
+    // one-bottle-away candidates (one and two lines away,
+    // chrispezza/barback#219), each filtered by the sour tag (in any order).
     const reads = bar.calls('GET', /^\/cocktails$/).filter(sectionReads).map(filtersOf)
-    expect(reads).toHaveLength(2)
+    expect(reads).toHaveLength(3)
     expect(reads).toEqual(
       expect.arrayContaining([
         { 'filter[on_shelf]': 'true', 'filter[tag_id]': String(T.sour) },
         { 'filter[missing_ingredients]': '1', 'filter[tag_id]': String(T.sour) },
+        { 'filter[missing_ingredients]': '2', 'filter[tag_id]': String(T.sour) },
       ]),
     )
   })

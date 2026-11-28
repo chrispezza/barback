@@ -43,9 +43,10 @@ const standing = (page: Page) => page.getByRole('navigation', { name: 'Main' }).
 
 /** Tonight's whole-bar status line, and what it says of the default world. */
 const status = (page: Page) => page.locator('.bar-status')
-// One bottle away is the server's candidates trimmed (chrispezza/barback#19):
-// the default world's seven hold the Whiskey Sour, which pours, so it says 6.
-const STATUS = 'You can pour 5 · 6 one bottle away · 0 to buy'
+// One bottle away is the server's one- and two-away candidates, trimmed
+// (chrispezza/barback#19, #219): the Whiskey Sour, which pours, is dropped and
+// the Penicillin, counted two away upstream, is kept, so it says 7.
+const STATUS = 'You can pour 5 · 7 one bottle away · 0 to buy'
 
 const pour = (page: Page) => page.locator('#pour')
 const near = (page: Page) => page.locator('#near')
@@ -110,9 +111,10 @@ async function outage(page: Page, matches: (url: URL) => boolean) {
 const isShelfRead = (url: URL) =>
   url.pathname === '/bar/api/ingredients' && url.searchParams.get('filter[on_shelf]') === 'true'
 
-/** The sours' summary in the default world. Its one server candidate is the
- *  Whiskey Sour, which pours, so none is one bottle away (chrispezza/barback#19). */
-const SOUR = 'You can pour 3 of 5 sours · 0 are one bottle away.'
+/** The sours' summary in the default world. The Whiskey Sour, a server
+ *  candidate, pours and is trimmed (chrispezza/barback#19); the Penicillin,
+ *  counted two away upstream, is one bottle away (chrispezza/barback#219). */
+const SOUR = 'You can pour 3 of 5 sours · 1 is one bottle away.'
 
 test.describe('the desktop rail after its reads fail (chrispezza/barback#103)', () => {
   test.skip(({ isMobile }) => isMobile, 'the nav rail exists only at 900px and wider')

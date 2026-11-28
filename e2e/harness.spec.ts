@@ -7,7 +7,7 @@ import { expect, test } from './support/test'
 test('the fake bar answers the bootstrap and Tonight counts from it', async ({ page, bar }) => {
   await page.goto('/tonight')
   await expect(page.getByRole('heading', { level: 1, name: 'Tonight' })).toBeVisible()
-  await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 6 one bottle away · 0 to buy')
+  await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 7 one bottle away · 0 to buy')
   // Single origin (ADR-005): relative /bar/api, the bar header on bar-scoped calls.
   expect(bar.calls('GET', /^\/profile$/)).toHaveLength(1)
   expect(bar.calls('GET', /^\/cocktails$/).length).toBeGreaterThan(0)
