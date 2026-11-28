@@ -1,26 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Button } from '@ds/core/Button';
-import { moveFocus } from './focus';
-
-const HEADINGS = 'h1, h2, h3, h4, h5, h6';
-/** A heading inside one of these heads that part of the screen, and only it. */
-const PARTS = 'section, aside, article, nav';
-
-/**
- * Where focus goes when the line that holds it goes: the nearest heading above
- * it that heads the part of the screen it is in (a heading inside a part the
- * line is not in heads that part), then the screen itself, which has no
- * heading above the line only while it shows the line alone.
- */
-function focusTargets(line: HTMLElement): HTMLElement[] {
-  const screen = line.closest<HTMLElement>('main') ?? line.ownerDocument.body;
-  const above = [...screen.querySelectorAll<HTMLElement>(HEADINGS)].filter((heading) => {
-    const part = heading.closest(PARTS);
-    const heads = part === null || !screen.contains(part) || part.contains(line);
-    return heads && (heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-  });
-  return [...above.reverse(), screen];
-}
+import { headingTargets, moveFocus } from './focus';
 
 /**
  * Inline failure voice — quiet, honest, never a modal (frontend-spec §5).
@@ -54,7 +34,7 @@ export function ErrorLine({
   useLayoutEffect(() => {
     const el = line.current;
     return () => {
-      if (el !== null && el.contains(el.ownerDocument.activeElement)) moveFocus(focusTargets(el));
+      if (el !== null && el.contains(el.ownerDocument.activeElement)) moveFocus(headingTargets(el));
     };
   }, []);
   return (
