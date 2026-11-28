@@ -228,6 +228,29 @@ test.describe('a drink the server also pours is not one bottle away (chrispezza/
   })
 })
 
+test.describe('a near miss the server counts two away (chrispezza/barback#219)', () => {
+  // The default shelf holds Laphroaig 10, so the Penicillin's Islay Scotch line
+  // is held through its direct parent (the matcher's rule) and honey syrup is
+  // the one bottle it lacks. Upstream's missing_ingredients counts exact lines
+  // only, so it says 2. The client reads the two-away candidates too and keeps
+  // the cards it paints near (maintainer decision on #219, option 1).
+  test('is in the section, offers its one bottle, and is counted', async ({ page }) => {
+    const twoAway = page.waitForResponse((r) => {
+      const url = new URL(r.url())
+      return url.pathname === '/bar/api/cocktails' && url.searchParams.get('filter[missing_ingredients]') === '2'
+    })
+    await page.goto('/tonight')
+    // Guard: the server counts the Penicillin two away.
+    const body = (await (await twoAway).json()) as { data: { id: number }[] }
+    expect(body.data.map((c) => c.id)).toContain(C.penicillin)
+
+    await expect(heading(page, 'One bottle away · 7')).toBeVisible()
+    await expect(item(page, 'Penicillin').getByRole('link')).toContainText('One bottle away: Honey syrup')
+    await expect(addToList(item(page, 'Penicillin'), 'Honey syrup')).toBeVisible()
+    await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 7 one bottle away · 0 to buy')
+  })
+})
+
 test.describe('until the list has been read', () => {
   test.use({ world: tonightWorld((w) => (w.list = [I.campari])) })
 
