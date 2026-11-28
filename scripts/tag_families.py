@@ -5,8 +5,14 @@ Creates the reserved family:* tags in Bar Assistant and applies the
 assignments in family-assignments.json by round-tripping each cocktail
 through PUT /cocktails/{id} with its full payload (tags are update-only
 upstream). Safe to re-run; reports slugs that match no cocktail.
+
+PUT is a full replace, so the payload must carry every field back as the
+request expects it, not as the GET serves it (#37): the method goes back as
+cocktail_method_id, the parent as parent_cocktail_id, and the three text
+fields that CocktailResource escapes with e() are unescaped first.
 """
 
+import html
 import json
 import os
 import sys
@@ -60,6 +66,39 @@ def to_ingredient_request(entry: dict) -> dict:
     return out
 
 
+def unescaped(value: str | None) -> str | None:
+    """Undo CocktailResource's e() (v5.15.3, CocktailResource.php:96-98).
+
+    e(null) serves "", so an empty string goes back as null.
+    """
+    return html.unescape(value) if value else None
+
+
+def to_cocktail_request(cocktail: dict, tags: list[str]) -> dict:
+    """The CocktailRequest that writes `cocktail` back unchanged but for its tags.
+
+    Field names are the request's, not the resource's (v5.15.3,
+    CocktailRequest.php fromIlluminateRequest): an absent key is stored as null.
+    """
+    return {
+        "name": cocktail["name"],
+        "instructions": unescaped(cocktail["instructions"]) or "",
+        "description": unescaped(cocktail.get("description")),
+        "source": cocktail.get("source"),
+        "garnish": unescaped(cocktail.get("garnish")),
+        "glass_id": (cocktail.get("glass") or {}).get("id"),
+        "cocktail_method_id": (cocktail.get("method") or {}).get("id"),
+        "parent_cocktail_id": (cocktail.get("parent_cocktail") or {}).get("id"),
+        "year": cocktail.get("year"),
+        "tags": tags,
+        "images": [i["id"] for i in cocktail.get("images", [])],
+        "utensils": [u["id"] for u in cocktail.get("utensils", [])],
+        "ingredients": [
+            to_ingredient_request(e) for e in cocktail.get("ingredients", [])
+        ],
+    }
+
+
 def main() -> int:
     assignments = json.loads(
         (Path(__file__).parent / "family-assignments.json").read_text()
@@ -91,22 +130,7 @@ def main() -> int:
             if family in tag_names:
                 skipped += 1
                 continue
-            payload = {
-                "name": cocktail["name"],
-                "instructions": cocktail["instructions"],
-                "description": cocktail.get("description"),
-                "source": cocktail.get("source"),
-                "garnish": cocktail.get("garnish"),
-                "glass_id": (cocktail.get("glass") or {}).get("id"),
-                "method_id": (cocktail.get("method") or {}).get("id"),
-                "year": cocktail.get("year"),
-                "tags": tag_names + [family],
-                "images": [i["id"] for i in cocktail.get("images", [])],
-                "utensils": [u["id"] for u in cocktail.get("utensils", [])],
-                "ingredients": [
-                    to_ingredient_request(e) for e in cocktail.get("ingredients", [])
-                ],
-            }
+            payload = to_cocktail_request(cocktail, tag_names + [family])
             call(f"/cocktails/{cocktail['id']}", "PUT", payload, token=token)
             tagged += 1
             print(f"tagged {cocktail['name']} → {family}")
