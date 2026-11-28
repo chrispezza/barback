@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ds/core/Button';
 import { MatchHeader } from '@ds/drinks/MatchHeader';
@@ -79,6 +79,19 @@ function focusTarget(screen: HTMLElement, target: FocusAfterRemove): HTMLElement
   return heading;
 }
 
+/** The ledger element that last took the focus: a bottle's Remove, or a group's heading. */
+type LedgerFocus = { to: 'remove'; id: number } | { to: 'first-of-group'; id: number };
+
+/** What a focus that lands on `el` is, as the ledger names it; null outside the ledger. */
+function ledgerFocusOf(el: EventTarget | null): LedgerFocus | null {
+  if (!(el instanceof HTMLElement)) return null;
+  const row = el.closest<HTMLElement>('[data-ingredient-id]');
+  if (row !== null) return { to: 'remove', id: Number(row.dataset['ingredientId']) };
+  const group = el.matches('h2') ? el.closest<HTMLElement>('[data-group]') : null;
+  const first = group?.querySelector<HTMLElement>('[data-ingredient-id]');
+  return first ? { to: 'first-of-group', id: Number(first.dataset['ingredientId']) } : null;
+}
+
 export function Shelf() {
   const barId = useBarId();
   const queryClient = useQueryClient();
@@ -151,6 +164,28 @@ export function Shelf() {
       : placedRows;
   const groups = ledgerGroups(ledgerRows, rootNames.data);
 
+  // The ledger reads flat until the root names are read, then grouped, and
+  // flat again when a later lookup fails (chrispezza/barback#116). Each switch
+  // puts every row under new parents, so Preact builds them all again and a
+  // focused Remove, or a group's heading, is taken off the page: the focus
+  // would fall to the page body (ADR-003 Consequences; chrispezza/barback#174).
+  // What held it is remembered as the reader moves, and handed back after the
+  // switch: the same bottle's Remove, or for a heading the Remove of the first
+  // bottle it named. Only when the focus was lost: anywhere else it stays.
+  const ledgerFocus = useRef<LedgerFocus | null>(null);
+  const flat = groups === null;
+  const wasFlat = useRef(flat);
+  useLayoutEffect(() => {
+    if (wasFlat.current === flat) return;
+    wasFlat.current = flat;
+    const want = ledgerFocus.current;
+    const el = screen.current;
+    if (want === null || el === null) return;
+    const active = el.ownerDocument.activeElement;
+    if (active !== null && active !== el.ownerDocument.body) return;
+    el.querySelector<HTMLElement>(`[data-ingredient-id="${want.id}"] button`)?.focus();
+  }, [flat]);
+
   function removeRow(ingredient: Ingredient) {
     // A second press on a row whose toggle is still out is dropped by
     // toggleShelf, and the row stays: so does the focus.
@@ -182,7 +217,26 @@ export function Shelf() {
   );
 
   return (
-    <main class="screen screen--narrow" ref={screen}>
+    <main
+      class="screen screen--narrow"
+      ref={screen}
+      onFocusIn={(e) => {
+        ledgerFocus.current = ledgerFocusOf(e.target);
+      }}
+      onFocusOut={(e) => {
+        // Moved off to nothing by the reader (a press on the page itself): the
+        // ledger no longer holds it. Chromium also fires this as a focused row
+        // is taken away, before it is detached, so that is told apart once the
+        // commit is done: a row taken away is no longer connected.
+        const left = e.target;
+        if (e.relatedTarget !== null || !(left instanceof Node)) return;
+        queueMicrotask(() => {
+          if (left.isConnected && left.ownerDocument?.activeElement === left.ownerDocument?.body) {
+            ledgerFocus.current = null;
+          }
+        });
+      }}
+    >
       <h1>Shelf</h1>
 
       <SearchField
