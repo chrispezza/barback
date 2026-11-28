@@ -10,7 +10,8 @@ read the newest one before starting work.
 
 ## Gate
 
-Two commands, both local; there is no CI (ADR-011).
+Two commands. Run both locally; CI also runs both on every PR and on every push to `main`
+(`.github/workflows/ci.yml`, ADR-011).
 
 - `pnpm build` runs `scripts/check.mjs` (text checks whose failure messages name the ADR
   they guard), then `tsc -b` (ADR-006 calls this the type gate; it also checks tests and

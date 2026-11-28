@@ -14,7 +14,8 @@ pagefind: true
 
 ## Status
 
-Accepted (2026-10-22, by the maintainer)
+Accepted (2026-10-22, by the maintainer). Amended 2026-11-28: Option 5 is
+adopted alongside Option 2; the same two commands also run in GitHub Actions.
 
 ## Context
 
@@ -156,6 +157,13 @@ ADR-004 describes: Meilisearch answering, and Meilisearch down with the REST
   `pnpm build`.
 - A PR body says which of the two ran and what they reported. There is no CI;
   nothing runs them for you.
+  *Amended 2026-11-28: `.github/workflows/ci.yml` runs `pnpm build` then
+  `pnpm verify` on every pull request and on every push to `main` (squash
+  merges land on `main` with no checks of their own), on `ubuntu-latest`,
+  with no secrets. The repository is public, so the minutes are unmetered
+  (ADR-010, amended). Running both locally before a PR, and saying so in the
+  body, still holds: CI is a second catch, not a substitute, and it is not a
+  required check.*
 
 **Tests are checks.** In ADR-010's sense, a test is a check: it is never deleted,
 skipped or loosened to make a change pass. A test that encodes wrong behaviour
