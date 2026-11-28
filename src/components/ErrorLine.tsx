@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Button } from '@ds/core/Button';
+import { moveFocus } from './focus';
 
 const HEADINGS = 'h1, h2, h3, h4, h5, h6';
 /** A heading inside one of these heads that part of the screen, and only it. */
@@ -19,25 +20,6 @@ function focusTargets(line: HTMLElement): HTMLElement[] {
     return heads && (heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   });
   return [...above.reverse(), screen];
-}
-
-/**
- * Focus the first target that takes it. A heading is not focusable by itself:
- * it is given tabindex="-1" for as long as it holds focus, so it never joins
- * the tab order and the markup is as it was once focus moves on.
- */
-function moveFocus(targets: HTMLElement[]) {
-  for (const target of targets) {
-    const lent = !target.hasAttribute('tabindex');
-    if (lent) target.setAttribute('tabindex', '-1');
-    // The screen is a long way to scroll for; a heading is shown where it is.
-    target.focus({ preventScroll: target.matches('main, body') });
-    if (target.ownerDocument.activeElement === target) {
-      if (lent) target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
-      return;
-    }
-    if (lent) target.removeAttribute('tabindex');
-  }
 }
 
 /**
