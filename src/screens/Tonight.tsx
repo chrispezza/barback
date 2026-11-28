@@ -324,7 +324,11 @@ export function Tonight() {
   // the server also pours is not in the section, and every count states what
   // is left. The trim reads the shelf once it has answered, and the line flags
   // and the server's in_shelf until then, which already drop what it pours.
-  const nearMissAnswer = answerOf(nearMiss);
+  // While the family's tag is on its way the section's read is held, and its
+  // key is then the status line's whole-bar read, whose answer the cache would
+  // hand it: the section shows none of it under the family's name (ADR-002;
+  // chrispezza/barback#73).
+  const nearMissAnswer = familyPending ? undefined : answerOf(nearMiss);
   const nearMissSet = nearMissAnswer ? trimNearMiss(nearMissAnswer.data, shelfIdx) : undefined;
   const nearMissTotal = nearMissSet?.length;
   const nearMissCards = nearMissSet?.slice(0, NEAR_MISS_SHOWN) ?? [];

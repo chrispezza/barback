@@ -153,8 +153,14 @@ function outside<F>(seen: F[], allowed: F[]): F[] {
 }
 
 /** The two Tonight sections' list reads: the status line's whole-bar counts ask for one row. */
+/** Tonight's section reads: not the status line's whole-bar reads (its can-pour
+ *  count is one row; its one-away candidates are read whole and unscoped, the
+ *  same read as the near section's when no family is chosen,
+ *  chrispezza/barback#19). An unscoped section read for one bottle away would
+ *  be that same read, so the frames case above guards what the section shows. */
 const sectionReads = (r: RecordedRequest) =>
-  (r.query.has('filter[on_shelf]') || r.query.has('filter[missing_ingredients]')) && r.query.get('per_page') !== '1'
+  (r.query.has('filter[on_shelf]') && r.query.get('per_page') !== '1') ||
+  (r.query.has('filter[missing_ingredients]') && r.query.has('filter[tag_id]'))
 
 test.describe('a cold load that names a family, while GET /tags is on its way', () => {
   test.beforeEach(async ({ page }) => {
@@ -188,7 +194,9 @@ test.describe('a cold load that names a family, while GET /tags is on its way', 
     // filtered by it, as did each of the summary's counts.
     const reads = bar.calls('GET', /^\/cocktails$/)
     expect(reads.filter(listReads).map(filtersOf)).toEqual([{ 'filter[tag_id]': String(T.sour) }])
-    const counts = reads.filter((r) => r.query.get('per_page') === '1' && r.query.has('filter[tag_id]'))
+    // Every read but the list's: the counts, and the one-bottle-away candidates
+    // the summary trims (chrispezza/barback#19), which are read whole.
+    const counts = reads.filter((r) => !listReads(r) && r.query.has('filter[tag_id]'))
     expect(counts.map(filtersOf)).toEqual(
       expect.arrayContaining([
         { 'filter[tag_id]': String(T.sour) },
@@ -208,10 +216,10 @@ test.describe('a cold load that names a family, while GET /tags is on its way', 
     await page.goto('/tonight?family=sour')
     await expect(familyButton(page, 'SOUR')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('#pour h2')).toHaveText('sours you can pour · 3')
-    await expect(page.locator('#near h2')).toHaveText('sours one bottle away · 1')
+    await expect(page.locator('#near h2')).toHaveText('sours one bottle away · 0')
     await expect(page.locator('#pour .card-list > li .bb-drink__name')).toHaveText(['Daiquiri', 'Gimlet', 'Whiskey Sour'])
     // The status line above stays whole-bar (Tonight.tsx: deliberately unscoped).
-    await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 7 one bottle away · 0 to buy')
+    await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 6 one bottle away · 0 to buy')
     const landed = await now<TonightFrame>(page)
 
     // At every change from the first paint on, each section named the family
@@ -227,7 +235,7 @@ test.describe('a cold load that names a family, while GET /tags is on its way', 
   test('/tonight?family=sour asks for no section read without the sour tag', async ({ page, bar }) => {
     await page.goto('/tonight?family=sour')
     await expect(page.locator('#pour h2')).toHaveText('sours you can pour · 3')
-    await expect(page.locator('#near h2')).toHaveText('sours one bottle away · 1')
+    await expect(page.locator('#near h2')).toHaveText('sours one bottle away · 0')
     // ADR-002 filter parity for the two sections: one can-pour and one
     // one-bottle-away read, each filtered by the sour tag (in either order).
     const reads = bar.calls('GET', /^\/cocktails$/).filter(sectionReads).map(filtersOf)

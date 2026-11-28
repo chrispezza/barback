@@ -281,10 +281,10 @@ test.describe('Tonight read the bar, the API went away, and came back', () => {
     await expect(sectionHeading(pour(page))).toHaveText(pourHeading)
     await expect(cards(pour(page))).toHaveCount(pourCount)
     await expect(cards(pour(page)).first()).toContainText('Can pour')
-    // The near section asked nothing again: it still says only that it failed.
-    await expectErrorLineAlone(near(page))
-
-    await near(page).getByRole('button', { name: 'Retry' }).click()
+    // With no family, the near section's read is the status line's: one read of
+    // the one-away candidates, trimmed for both (chrispezza/barback#19). The
+    // pour section's Retry asks for the status line's reads again
+    // (chrispezza/barback#103), so the near section comes back with it.
     await expect(near(page).getByRole('alert')).toHaveCount(0)
     await expect(sectionHeading(near(page))).toHaveText(nearHeading)
     await expect(cards(near(page))).toHaveCount(nearCount)

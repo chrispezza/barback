@@ -168,10 +168,11 @@ test('journey 2: a family teaches its skeleton, then shows its drinks with stock
   await expect(margarita).toContainText('One bottle away: Tequila')
   await expect(margarita).not.toContainText('Can pour')
 
-  // The counts are two tag-filtered count queries read from pagination totals.
+  // The counts are tag-filtered reads: can pour from its pagination total, one
+  // bottle away from the candidates it trims (chrispezza/barback#19).
   const countQueries = bar
     .calls('GET', /^\/cocktails$/)
-    .filter((r) => r.query.get('per_page') === '1' && r.query.get('filter[tag_id]') === String(T.sour))
+    .filter((r) => r.query.get('per_page') !== '50' && r.query.get('filter[tag_id]') === String(T.sour))
     .map(filtersOf)
   expect(countQueries).toEqual(
     expect.arrayContaining([
