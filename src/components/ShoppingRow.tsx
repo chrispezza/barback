@@ -1,8 +1,10 @@
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Button } from '@ds/core/Button';
 import { ShoppingListItem } from '@ds/shopping/ShoppingListItem';
 import { useBarId, useIngredientReach, useIngredientUnlocks } from '../api/queries';
 import { unlessFailed, useUnlockFamilies, type FamilyUnlocks } from '../api/unlocks';
 import { reachDetail } from '../data/hierarchy';
+import { headingTargets, moveFocus } from './focus';
 
 interface ShoppingRowProps {
   ingredientId: number;
@@ -71,6 +73,25 @@ export function familiesDetail(families: readonly FamilyUnlocks[]): string | und
  */
 const PART = '\u200A';
 
+/** A row's two controls: its check-off (the DS row's own button), and its Remove. */
+const CHECK_OFF = '.shopping-row-main button';
+const REMOVE = ':scope > button';
+
+/**
+ * Where the focus goes when a row leaves with it: the same control on the
+ * next row, or on the row before it when the row was the last, then the
+ * heading above the rows ("To buy"), then the screen. Read as the row leaves,
+ * while it and its neighbours are still in the document.
+ */
+export function rowFocusTargets(row: HTMLElement, focused: Element): HTMLElement[] {
+  const control = focused.closest('.shopping-row-main') !== null ? CHECK_OFF : REMOVE;
+  const neighbours = [row.nextElementSibling, row.previousElementSibling]
+    .filter((el): el is HTMLElement => el instanceof HTMLElement && el.matches('.shopping-row-line'))
+    .map((el) => el.querySelector<HTMLElement>(control))
+    .filter((el): el is HTMLElement => el !== null);
+  return [...neighbours, ...headingTargets(row)];
+}
+
 /**
  * DS ShoppingListItem fed with the live "unlocks N" count. A zero unlock is
  * honest but discouraging — it means "completes nothing by itself", not
@@ -88,6 +109,19 @@ export function ShoppingRow({
   onDrop,
 }: ShoppingRowProps) {
   const barId = useBarId();
+  // Remove takes the row off at once, a check-off once the list is read back,
+  // and the focused control goes with it, which would leave a keyboard user on
+  // the page body (ADR-003 Consequences; chrispezza/barback#184,
+  // chrispezza/barback#191). A layout effect, so its cleanup runs as the row
+  // unmounts, while the row and its neighbours are still in the document.
+  const line = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = line.current;
+    return () => {
+      const focused = el?.ownerDocument.activeElement;
+      if (el && focused && el.contains(focused)) moveFocus(rowFocusTargets(el, focused));
+    };
+  }, []);
   // A count whose read failed is not known, though the last one is still in
   // hand: it was worked out against the shelf as it stood then (ADR-007
   // Consequences, no stock answer is ever served stale). The row then says
@@ -105,7 +139,7 @@ export function ShoppingRow({
       ? reachDetail(reach)
       : named;
   return (
-    <div class="shopping-row-line">
+    <div class="shopping-row-line" ref={line}>
       <div class="shopping-row-main">
         <ShoppingListItem
           name={name}

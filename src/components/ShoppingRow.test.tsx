@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { BarModel } from '../../test/fixtures/upstream'
 import { C, I, T, defaultWorld, type CocktailSeed } from '../../test/fixtures/world'
 import { FAMILIES } from '../data/families'
-import { ShoppingRow, familiesDetail } from './ShoppingRow'
+import { ShoppingRow, familiesDetail, rowFocusTargets } from './ShoppingRow'
 
 // The list row's detail line (frontend-spec §9, "Hierarchy-aware brands"): a
 // bottle that unlocks nothing says what it builds toward. One that unlocks
@@ -343,5 +343,56 @@ describe('familiesDetail', () => {
     expect(detail.split('\u00A0· ')).toEqual(every.map((f) => familiesDetail([f])))
     const breakable = [...detail.matchAll(/[^\S\u00A0]/g)].map((m) => detail.slice(m.index - 2, m.index + 1))
     expect(breakable).toEqual(every.slice(1).map(() => '\u00A0· '))
+  })
+})
+
+// A row that leaves with the focus hands it on (ADR-003 Consequences;
+// chrispezza/barback#184, chrispezza/barback#191): the same control on the
+// next row, else the row before, then the heading above the rows.
+describe('rowFocusTargets', () => {
+  function rail(): HTMLElement {
+    const main = document.createElement('main')
+    main.innerHTML = `
+      <h1>Tonight</h1>
+      <aside>
+        <section><h2>Buy next</h2></section>
+        <div><h2>To buy</h2></div>
+        <div>
+          ${['A', 'B', 'C']
+            .map(
+              (n) => `<div class="shopping-row-line" data-row="${n}">
+                <div class="shopping-row-main"><button>${n}</button></div>
+                <button>Remove ${n}</button>
+              </div>`,
+            )
+            .join('')}
+        </div>
+      </aside>`
+    return main
+  }
+  const row = (main: HTMLElement, n: string) => main.querySelector<HTMLElement>(`[data-row="${n}"]`)!
+  const text = (els: HTMLElement[]) => els.map((el) => el.textContent?.trim() ?? el.tagName)
+
+  it('names the next row’s control of the same kind first, then the row before’s', () => {
+    const main = rail()
+    const b = row(main, 'B')
+    expect(text(rowFocusTargets(b, b.querySelector('.shopping-row-main button')!)).slice(0, 2)).toEqual(['C', 'A'])
+    expect(text(rowFocusTargets(b, b.querySelector(':scope > button')!)).slice(0, 2)).toEqual(['Remove C', 'Remove A'])
+  })
+
+  it('names the row before’s when the row is the last', () => {
+    const main = rail()
+    const c = row(main, 'C')
+    expect(text(rowFocusTargets(c, c.querySelector(':scope > button')!)).slice(0, 1)).toEqual(['Remove B'])
+  })
+
+  it('then the To buy heading, not the heading of a part the row is not in', () => {
+    const main = rail()
+    const only = row(main, 'A')
+    only.nextElementSibling?.remove()
+    only.nextElementSibling?.remove()
+    const targets = rowFocusTargets(only, only.querySelector(':scope > button')!)
+    expect(targets.map((el) => el.tagName)).toEqual(['H2', 'H1', 'MAIN'])
+    expect(targets[0]?.textContent).toBe('To buy')
   })
 })
