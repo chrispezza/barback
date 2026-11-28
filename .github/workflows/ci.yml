@@ -1,0 +1,58 @@
+# The whole gate from ADR-011, run by GitHub instead of by memory: `pnpm build`
+# (check.mjs, tsc -b, vitest run, vite build), then `pnpm verify` (Playwright
+# against fixtures). Hermetic by ADR-011's own driver: no Docker, no `op`, no
+# secrets, no live stack. The repository is public, so GitHub does not meter
+# these minutes (ADR-010, amended 2026-11-28).
+#
+# Runs on push to main as well as on PRs: PRs are squash-merged, and the
+# squash commit on main carries no PR checks of its own.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    name: build and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: pnpm build
+        run: pnpm build
+
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: pnpm verify
+        run: pnpm verify
+
+      - name: Upload Playwright results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 7
