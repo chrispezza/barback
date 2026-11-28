@@ -17,10 +17,9 @@ import { expect, test } from './support/test'
 // the list read, and offers nothing while the list cannot be read (ADR-007:
 // mutations require connectivity; the rail is then the snapshot alone).
 //
-// A card that names no missing bottle (a drink the server pours, which it also
-// counts one bottle away: chrispezza/barback#19) offers nothing. Whether such a
-// card belongs in the section at all is #19's decision and is asserted neither
-// way. Rob Roy and Bobby Burns are left out of the cases below: the bottle
+// A drink the server pours, which it also counts one bottle away, is not in the
+// section (chrispezza/barback#19, decided: the client trims the server's
+// candidates). Rob Roy and Bobby Burns are left out of the cases below: the bottle
 // their cards name waits on chrispezza/barback#20.
 
 /**
@@ -198,10 +197,12 @@ test.describe('a bottle two near-miss cards wait on', () => {
   })
 })
 
-test.describe('a card that names no missing bottle (chrispezza/barback#19)', () => {
+test.describe('a drink the server also pours is not one bottle away (chrispezza/barback#19)', () => {
   // The default shelf: the Whiskey Sour pours with its optional egg white off
-  // the shelf, and the server also counts it one bottle away.
-  test('offers nothing, while the cards beside it offer theirs', async ({ page }) => {
+  // the shelf, and the server also counts it one bottle away. The client trims
+  // the server's candidates (maintainer decision on #19): the drink is not in
+  // the section, and neither count includes it.
+  test('is left out of the section, its count and the status line', async ({ page }) => {
     const answered = page.waitForResponse((r) => {
       const url = new URL(r.url())
       return (
@@ -211,16 +212,19 @@ test.describe('a card that names no missing bottle (chrispezza/barback#19)', () 
       )
     })
     await page.goto('/tonight')
-    // Guard: the server's near set holds the Whiskey Sour, and says it pours.
-    const body = (await (await answered).json()) as { data: { id: number; in_shelf: boolean }[] }
+    // Guard: the server's near set holds the Whiskey Sour, says it pours, and
+    // counts seven.
+    const body = (await (await answered).json()) as {
+      data: { id: number; in_shelf: boolean }[]
+      meta: { total: number }
+    }
     expect(body.data.find((c) => c.id === C.whiskeySour)).toMatchObject({ in_shelf: true })
+    expect(body.meta.total).toBe(7)
 
+    await expect(heading(page, 'One bottle away · 6')).toBeVisible()
+    await expect(item(page, 'Whiskey Sour')).toHaveCount(0)
     await expect(addToList(item(page, 'Negroni'), 'Campari')).toBeVisible()
-    const sour = item(page, 'Whiskey Sour')
-    await expect(sour.locator('.bb-drink__missing-line')).toHaveCount(0)
-    await expect(sour.getByRole('button')).toHaveCount(0)
-    await expect(listedMark(sour)).toHaveCount(0)
-    await expect(near(page).getByRole('button', { name: /Egg white/ })).toHaveCount(0)
+    await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 6 one bottle away · 0 to buy')
   })
 })
 

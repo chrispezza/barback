@@ -1,7 +1,9 @@
 // Card-level match state, derived client-side from a cocktail resource
 // (frontend-spec §2 "Per-ingredient stock color", §7 DrinkCard). The can-make
-// and one-away SETS stay server-computed (§2 Tonight); these helpers only
-// decide how one card already in hand is painted.
+// set stays server-computed (§2 Tonight). The one-away set is the server's
+// candidates trimmed to the cards these helpers paint near (trimNearMiss,
+// chrispezza/barback#19); otherwise these helpers only decide how one card
+// already in hand is painted.
 //
 // One function paints every card built from a cocktail resource: the Index,
 // Classics and the Recipe's "In the same vein" (chrispezza/barback#39). Tonight
@@ -105,6 +107,28 @@ export function matchState(cocktail: Cocktail, shelf?: ShelfIndex): MatchState {
   if (missing === 1) return 'near';
   if (missing >= 4) return 'none';
   return 'partial';
+}
+
+/**
+ * How many one-bottle-away candidates a screen reads, so the count it states
+ * is the trimmed count of the whole set (chrispezza/barback#19). Upstream
+ * paginates with no cap (CocktailController.php:82 at v5.15.3); a set past
+ * this is counted as far as it was read.
+ */
+export const NEAR_MISS_READ = 200;
+
+/**
+ * The one-bottle-away set: the server's candidates
+ * (`filter[missing_ingredients]=1`) that the card would paint near, in the
+ * server's order (maintainer decision on chrispezza/barback#19). The server's
+ * column counts optional lines and exact matches only
+ * (CocktailQueryFilter.php:224-235 at v5.15.3), so its candidates include
+ * drinks it also pours (an optional line, a substitute, a child brand): those
+ * read full here, and a candidate whose card names no missing required line
+ * reads partial. Only a card that names exactly one missing bottle is kept.
+ */
+export function trimNearMiss(candidates: readonly Cocktail[], shelf?: ShelfIndex): Cocktail[] {
+  return candidates.filter((c) => matchState(c, shelf) === 'near');
 }
 
 /** A bottle a card names as missing. */

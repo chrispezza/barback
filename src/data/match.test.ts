@@ -11,6 +11,7 @@ import {
   familyNextStep,
   matchState,
   oneBottleAway,
+  trimNearMiss,
   type MatchState,
 } from './match'
 
@@ -659,5 +660,50 @@ describe('a count in the empty state’s words', () => {
     [100, '100'],
   ])('%i is %s', (n, words) => {
     expect(countInWords(n)).toBe(words)
+  })
+})
+
+// The server's one-bottle-away set (filter[missing_ingredients]=1) is a
+// candidate set the client trims (maintainer decision on chrispezza/barback#19):
+// a candidate the server also pours, or whose card names no missing required
+// line, is not one bottle away, and the count is what is left.
+describe('the one-bottle-away candidates the client keeps (chrispezza/barback#19)', () => {
+  /** The server's candidates, in the index shape, as GET /cocktails?filter[missing_ingredients]=1 returns them. */
+  function candidates(m: BarModel): Cocktail[] {
+    return m.world.cocktails.filter((c) => m.missingIngredients(c) === 1).map((c) => cocktailResource(m, c, 'index'))
+  }
+  const names = (cs: readonly Cocktail[]) => cs.map((c) => c.name).sort()
+
+  it('drops a drink the server also pours through an optional line', () => {
+    // The default shelf: the Whiskey Sour pours without its optional egg white,
+    // and missing_ingredients counts the egg white, so it is a candidate too.
+    const m = new BarModel(defaultWorld())
+    const all = candidates(m)
+    expect(names(all)).toContain('Whiskey Sour')
+    expect(names(trimNearMiss(all, shelfOf(m)))).not.toContain('Whiskey Sour')
+  })
+
+  it('drops a drink the server pours through a substitute', () => {
+    const m = mojitoOnTonic()
+    const all = candidates(m)
+    expect(names(all)).toContain('Mojito')
+    expect(names(trimNearMiss(all, shelfOf(m)))).not.toContain('Mojito')
+  })
+
+  it('keeps every candidate whose card names exactly one missing bottle', () => {
+    const m = new BarModel(defaultWorld())
+    const kept = trimNearMiss(candidates(m), shelfOf(m))
+    expect(kept.length).toBeGreaterThan(0)
+    for (const c of kept) expect(oneBottleAway(c, shelfOf(m)), c.name).toBeDefined()
+    expect(names(kept)).toEqual(
+      names(candidates(m).filter((c) => !c.in_shelf && oneBottleAway(c, shelfOf(m)) !== undefined)),
+    )
+  })
+
+  it('keeps the server’s order', () => {
+    const m = new BarModel(defaultWorld())
+    const all = candidates(m)
+    const kept = trimNearMiss(all, shelfOf(m))
+    expect(kept.map((c) => c.id)).toEqual(all.filter((c) => kept.includes(c)).map((c) => c.id))
   })
 })

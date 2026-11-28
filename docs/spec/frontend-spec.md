@@ -56,9 +56,16 @@ and the `Bar-Assistant-Bar-Id` header (bar id 1 in the seeded instance).
 | Check-off → shelf | `POST /users/{id}/ingredients/batch-store` + `POST /users/{id}/shopping-list/batch-delete` (sequenced; see §5) |
 | Restock suggestions | `GET /users/{id}/ingredients/recommend` with the `Bar-Assistant-Bar-Id` header (secondary, below the fold). It ranks against the user shelf, which is the shelf Barback reads and writes; the `/bars/{id}` route ranks against the bar shelf, which Barback never writes |
 
-The near-miss and can-make sets are **server-computed** — the client never
-re-derives them. `missing_ingredients` composes with `tag_id`, so family
-filtering applies to Tonight sections natively.
+The can-make set is **server-computed**. The near-miss set is the server's
+**candidates, trimmed by the client**: upstream's `missing_ingredients` counts
+optional lines and exact matches only (`CocktailQueryFilter.php:224-235` at
+v5.15.3), so it also returns drinks the matcher pours through an optional line,
+a substitute or a child brand. The client drops any candidate that pours
+(`in_shelf`) or whose card names no single missing required line, and every
+one-bottle-away count (the section, the status line, the §6 family summary) is
+the trimmed count of the candidates read. Maintainer decision on #19.
+`missing_ingredients` composes with `tag_id`, so family filtering applies to
+Tonight sections natively.
 
 ### Index / Recipe
 
