@@ -9,11 +9,12 @@ import {
   useBars,
   useFirstPours,
   useProfile,
+  useShelf,
   useShoppingList,
   useShoppingMutation,
   useToggleFavorite,
 } from '../api/queries';
-import { isStocked, type Cocktail, type ListResponse, type ShoppingListItem } from '../api/types';
+import { isStocked, shelfIndex, type Cocktail, type ListResponse, type ShelfIndex, type ShoppingListItem } from '../api/types';
 import { unlessFailed } from '../api/unlocks';
 import { ErrorLine } from '../components/ErrorLine';
 import { showToast } from '../components/toasts';
@@ -21,9 +22,9 @@ import { FIRST_POUR_SLUGS } from '../data/first-pours';
 import { cardIngredients, matchState } from '../data/match';
 
 /** The drink's missing bottles: required lines the shelf does not cover. */
-function missingIds(cocktail: Cocktail): number[] {
+function missingIds(cocktail: Cocktail, shelf: ShelfIndex | undefined): number[] {
   return cocktail.ingredients
-    .filter((i) => !isStocked(i) && !i.optional)
+    .filter((i) => !isStocked(i, shelf) && !i.optional)
     .map((i) => i.ingredient.id);
 }
 
@@ -86,6 +87,13 @@ export function FirstPours() {
   // line alone, with no count and no card (ADR-007 Consequences, "No stock
   // answer is ever served stale"; chrispezza/barback#105).
   const roster = unlessFailed(pours);
+  // A held child brand counts by the matcher's rule, not the any-depth
+  // variant flag, once the shelf is known (chrispezza/barback#20, (a)): the
+  // card and the bottles a Choose queues agree with what pours. A shelf read
+  // that failed leaves the line flags to decide, as on every screen.
+  const shelf = useShelf(barId);
+  const shelfAnswer = unlessFailed(shelf);
+  const shelfIdx = shelfAnswer ? shelfIndex(shelfAnswer.data) : undefined;
   const shoppingList = useShoppingList(barId, profile?.id);
   const shoppingMutation = useShoppingMutation(barId, profile?.id);
   const toggleFavorite = useToggleFavorite(barId);
@@ -144,7 +152,7 @@ export function FirstPours() {
       // The read failed: the error line says so, and nothing is sent.
       if (list === undefined) return;
       const listedIds = new Set(list.data.map((item) => item.ingredient.id));
-      const missing = missingIds(cocktail);
+      const missing = missingIds(cocktail, shelfIdx);
       const unqueued = missing.filter((id) => !listedIds.has(id));
       const listedCount = missing.filter((id) => listedIds.has(id)).length;
       const answer = await toggleFavorite.mutateAsync({
@@ -204,8 +212,8 @@ export function FirstPours() {
               name={c.name}
               favorited={c.is_favorited}
               href={`/drinks/${c.slug}`}
-              ingredients={cardIngredients(c)}
-              match={matchState(c)}
+              ingredients={cardIngredients(c, shelfIdx)}
+              match={matchState(c, shelfIdx)}
             />
             <Button
               variant={c.is_favorited ? 'primary' : 'secondary'}
