@@ -54,7 +54,7 @@ and the `Bar-Assistant-Bar-Id` header (bar id 1 in the seeded instance).
 | "unlocks 4" per item | `GET /ingredients/{id}/extra` |
 | Add gap to list | `POST /users/{id}/shopping-list/batch-store` |
 | Check-off → shelf | `POST /users/{id}/ingredients/batch-store` + `POST /users/{id}/shopping-list/batch-delete` (sequenced; see §5) |
-| Restock suggestions | `GET /bars/{id}/ingredients/recommend` (secondary, below the fold) |
+| Restock suggestions | `GET /users/{id}/ingredients/recommend` with the `Bar-Assistant-Bar-Id` header (secondary, below the fold). It ranks against the user shelf, which is the shelf Barback reads and writes; the `/bars/{id}` route ranks against the bar shelf, which Barback never writes |
 
 The near-miss and can-make sets are **server-computed** — the client never
 re-derives them. `missing_ingredients` composes with `tag_id`, so family
@@ -144,7 +144,7 @@ so they must refetch after any shelf change.
 - **Search degrades**: if Meilisearch is unreachable, type-ahead disables and
   Index falls back to `filter[name]` REST queries (ADR-004 consequence).
 - **Empty states are directive** (design system §Empty states): Tonight with an
-  empty shelf says what to add, wired from `bars/{id}/ingredients/recommend`.
+  empty shelf says what to add, wired from `users/{id}/ingredients/recommend`.
 
 ## 6. Filters & user journeys
 
