@@ -50,9 +50,9 @@ test.describe('the Undo on a check-off (§5)', () => {
   /** Check Campari off and wait until every count has followed it. */
   async function checkOffCampari(page: Page) {
     await page.goto('/tonight')
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 2 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 2 to buy')
     await listItem(page, 'Campari').click()
-    await expect(status(page)).toHaveText('You can pour 6 · 5 one bottle away · 1 to buy')
+    await expect(status(page)).toHaveText('You can pour 6 · 6 one bottle away · 1 to buy')
   }
 
   test('puts the bottle back on the list before it takes it off the shelf', async ({ page, bar }) => {
@@ -60,7 +60,7 @@ test.describe('the Undo on a check-off (§5)', () => {
     await undoButton(page).click()
 
     await expect(listItem(page, 'Campari')).toBeVisible()
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 2 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 2 to buy')
     expect(bar.calls('POST').map((c) => [c.path, c.body])).toEqual([
       ['/users/1/ingredients/batch-store', { ingredients: [I.campari] }],
       ['/users/1/shopping-list/batch-delete', { ingredients: [{ id: I.campari }] }],
@@ -90,7 +90,7 @@ test.describe('the Undo on a check-off (§5)', () => {
     // The shelf is never written once the list has refused.
     expect(bar.calls('POST', shelfDeletes)).toEqual([])
     await expect(listItem(page, 'Campari')).toHaveCount(0)
-    await expect(status(page)).toHaveText('You can pour 6 · 5 one bottle away · 1 to buy')
+    await expect(status(page)).toHaveText('You can pour 6 · 6 one bottle away · 1 to buy')
   })
 
   test('a refused shelf write leaves the bottle in both places, and says so', async ({ page, bar }) => {
@@ -105,7 +105,7 @@ test.describe('the Undo on a check-off (§5)', () => {
     expect(bar.model.shelf.has(I.campari)).toBe(true)
     // Both places, and the screen says so: listed again, and the Negroni still pours.
     await expect(listItem(page, 'Campari')).toBeVisible()
-    await expect(status(page)).toHaveText('You can pour 6 · 5 one bottle away · 2 to buy')
+    await expect(status(page)).toHaveText('You can pour 6 · 6 one bottle away · 2 to buy')
   })
 })
 
@@ -131,7 +131,7 @@ test.describe('the unlock lines after an Undo (§6 journey 3)', () => {
 
       await undoButton(page).click()
       await expect(listItem(page, 'Tequila')).toBeVisible()
-      await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 2 to buy')
+      await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 2 to buy')
       // Tequila is off the shelf again, so the Margarita waits on both once more.
       await expect(listItem(page, 'Cointreau')).toContainText('In 1 drink')
       await expect(listItem(page, 'Cointreau')).not.toContainText('Unlocks')

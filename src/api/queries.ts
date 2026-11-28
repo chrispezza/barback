@@ -11,6 +11,7 @@ import { api, isApiError } from './client';
 import { decodeCocktailText } from './text';
 import { showToast } from '../components/toasts';
 import { reachFallbackParent, reachOf, type Reach } from '../data/hierarchy';
+import { NEAR_MISS_READ } from '../data/match';
 import type {
   Bar,
   Cocktail,
@@ -108,6 +109,40 @@ export function useCocktails(
         `/cocktails?${cocktailQueryString(filters, perPage)}&page=${page}`,
         { barId },
       ),
+    enabled: barId !== undefined && enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * The one-bottle-away candidates, for trimNearMiss (src/data/match.ts): the
+ * drinks upstream counts one line from pouring and those it counts two
+ * (`filter[missing_ingredients]` 1 and 2), each read whole, one after the
+ * other in one answer. Upstream's column counts optional lines and exact
+ * matches only (CocktailQueryFilter.php:224-235 at v5.15.3), so a drink one
+ * bottle away whose other line is held through a child brand is counted 2
+ * (maintainer decisions on chrispezza/barback#19 and #219). The answer has the
+ * list shape, under the cocktails key, so a favourite settles on it and a
+ * shelf change reads it back as it does every cocktail list.
+ */
+export function useNearMissCandidates(
+  barId: number | undefined,
+  filters: CocktailFilters,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['cocktails', barId, { ...filters, missing_ingredients: '1|2' }, NEAR_MISS_READ, 1],
+    queryFn: async (): Promise<ListResponse<Cocktail>> => {
+      const [one, two] = await Promise.all(
+        [1, 2].map((missing) =>
+          api<ListResponse<Cocktail>>(
+            `/cocktails?${cocktailQueryString({ ...filters, missing_ingredients: missing }, NEAR_MISS_READ)}&page=1`,
+            { barId },
+          ),
+        ),
+      );
+      return { data: [...one!.data, ...two!.data] };
+    },
     enabled: barId !== undefined && enabled,
     placeholderData: keepPreviousData,
   });

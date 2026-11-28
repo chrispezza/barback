@@ -15,6 +15,7 @@ import {
   useCheckOff,
   useCocktails,
   useIngredientUnlocks,
+  useNearMissCandidates,
   useProfile,
   useRecommendations,
   useShelf,
@@ -44,7 +45,7 @@ import {
   restockSuggestions,
   staplesToQueue,
 } from '../data/buy-next';
-import { NEAR_MISS_READ, cardIngredients, familyNextStep, oneBottleAway, trimNearMiss } from '../data/match';
+import { cardIngredients, familyNextStep, oneBottleAway, trimNearMiss } from '../data/match';
 import { STAPLE_SLUGS } from '../data/staples';
 import { useDebounced } from '../hooks';
 
@@ -330,15 +331,11 @@ export function Tonight() {
     family !== undefined && (family.tagId !== undefined || familyPending) ? family.def.plural : undefined;
 
   const canMake = useCocktails(barId, { on_shelf: true, ...familyFilter }, 24, !familyPending);
-  // The server's one-away candidates, read whole so the section's count is of
-  // the trimmed set (chrispezza/barback#19). Without a family it is the same
-  // read as the status line's below, under the same key: one request.
-  const nearMiss = useCocktails(
-    barId,
-    { missing_ingredients: 1, ...familyFilter },
-    NEAR_MISS_READ,
-    !familyPending,
-  );
+  // The server's one-away candidates (one and two lines away), read whole so
+  // the section's count is of the trimmed set (chrispezza/barback#19, #219).
+  // Without a family it is the same read as the status line's below, under the
+  // same key: one answer.
+  const nearMiss = useNearMissCandidates(barId, familyFilter, !familyPending);
   const profileQuery = useProfile();
   const profile = profileQuery.data;
   const shoppingList = useShoppingList(barId, profile?.id);
@@ -403,10 +400,10 @@ export function Tonight() {
   // Dashboard lead: whole-bar counts, deliberately unscoped by family — the
   // line is the bar's status; the scoped story is told by the sections below.
   const barCanMake = useCocktails(barId, { on_shelf: true }, 1);
-  const barNearMiss = useCocktails(barId, { missing_ingredients: 1 }, NEAR_MISS_READ);
+  const barNearMiss = useNearMissCandidates(barId, {});
   const statusReady =
     barCanMake.data?.meta !== undefined &&
-    barNearMiss.data?.meta !== undefined &&
+    barNearMiss.data !== undefined &&
     shoppingList.data !== undefined;
   // Once a read the line waits on has failed (the bootstrap included, through
   // listUnavailable), the line says nothing: not "Counting the bar…" for good,

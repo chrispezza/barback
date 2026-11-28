@@ -145,7 +145,7 @@ test.describe('a check-off on Tonight’s To buy (§5)', () => {
     test.setTimeout(30_000 + 3 * ACTION_MS)
     await recordToastHost(page)
     await page.goto('/tonight')
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 2 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 2 to buy')
     const campari = listRow(page, 'Campari')
     await expect(campari).toBeVisible()
 
@@ -154,7 +154,7 @@ test.describe('a check-off on Tonight’s To buy (§5)', () => {
     await expect(campari).toHaveCount(0, { timeout: 10_000 })
     await expect(toast(page).getByText('Moved to the shelf.', { exact: true })).toBeVisible()
     await expect(toast(page).getByRole('button', { name: 'Undo', exact: true })).toBeVisible()
-    await expect(status(page)).toHaveText('You can pour 6 · 5 one bottle away · 1 to buy', { timeout: 10_000 })
+    await expect(status(page)).toHaveText('You can pour 6 · 6 one bottle away · 1 to buy', { timeout: 10_000 })
     // One check-off, and one receipt for it, from two taps that both reached
     // the row; the writes are read once the receipts are done.
     const receipts = await receiptsShown(page)
@@ -169,7 +169,7 @@ test.describe('a check-off on Tonight’s To buy (§5)', () => {
 
   test('a tap on another row once the list has been read back checks that bottle off', async ({ page, bar }) => {
     await page.goto('/tonight')
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 2 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 2 to buy')
     bar.slowDown(LATENCY)
 
     await listRow(page, 'Campari').click()
@@ -194,7 +194,7 @@ test.describe('a check-off on Tonight’s To buy (§5)', () => {
     bar,
   }) => {
     await page.goto('/tonight')
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 2 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 2 to buy')
     const campari = listRow(page, 'Campari')
     const scotch = listRow(page, 'Scotch whisky')
     const campariTaps = await countTaps(campari)
@@ -229,7 +229,7 @@ test.describe('a check-off on Tonight’s To buy (§5)', () => {
     bar,
   }) => {
     await page.goto('/tonight')
-    await expect(status(page)).toHaveText('You can pour 5 · 6 one bottle away · 2 to buy')
+    await expect(status(page)).toHaveText('You can pour 5 · 7 one bottle away · 2 to buy')
     const campari = listRow(page, 'Campari')
     const scotch = listRow(page, 'Scotch whisky')
     const campariPresses = await countTaps(campari)

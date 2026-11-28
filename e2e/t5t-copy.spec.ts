@@ -158,7 +158,7 @@ test.describe('a near-miss card’s list action', () => {
     page,
   }) => {
     await page.goto('/tonight')
-    await expect(heading(page, 'One bottle away · 6')).toBeVisible()
+    await expect(heading(page, 'One bottle away · 7')).toBeVisible()
     await expect(heading(page, 'To buy · 0')).toBeVisible()
     for (const [drink, bottle] of [
       ['Negroni', 'Campari'],

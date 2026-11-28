@@ -31,7 +31,7 @@ test.describe('switching family on Tonight while the new reads are on their way'
   test('neither section shows the previous family’s cards or counts under the new name', async ({ page, bar }) => {
     await page.goto('/tonight')
     await expect(heading(pour(page))).toHaveText('You can pour · 5')
-    await expect(heading(near(page))).toHaveText('One bottle away · 6')
+    await expect(heading(near(page))).toHaveText('One bottle away · 7')
     await expect(cards(pour(page))).toHaveCount(5)
 
     bar.slowDown(1500)

@@ -60,10 +60,12 @@ The can-make set is **server-computed**. The near-miss set is the server's
 **candidates, trimmed by the client**: upstream's `missing_ingredients` counts
 optional lines and exact matches only (`CocktailQueryFilter.php:224-235` at
 v5.15.3), so it also returns drinks the matcher pours through an optional line,
-a substitute or a child brand. The client drops any candidate that pours
-(`in_shelf`) or whose card names no single missing required line, and every
-one-bottle-away count (the section, the status line, the §6 family summary) is
-the trimmed count of the candidates read. Maintainer decision on #19.
+a substitute or a child brand, and counts a drink one bottle away whose other
+line is held through a child brand as 2. The client reads the candidates
+upstream counts one **and two** lines away, drops any that pours (`in_shelf`)
+or whose card names no single missing required line, and every one-bottle-away
+count (the section, the status line, the §6 family summary) is the trimmed
+count of the candidates read. Maintainer decisions on #19 and #219 (option 1).
 `missing_ingredients` composes with `tag_id`, so family filtering applies to
 Tonight sections natively.
 

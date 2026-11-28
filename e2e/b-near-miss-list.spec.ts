@@ -25,7 +25,8 @@ import { expect, test } from './support/test'
 /**
  * The default bar with the Whiskey Sour's optional egg white on the shelf, so
  * the can-pour and one-bottle-away sets do not overlap (as e2e/tonight.spec.ts).
- * One bottle away 6: Bobby Burns, Manhattan, Martini, Mojito, Negroni, Rob Roy.
+ * One bottle away 7: Bobby Burns, Manhattan, Martini, Mojito, Negroni,
+ * Penicillin (counted two away upstream, chrispezza/barback#219), Rob Roy.
  */
 function tonightWorld(change?: (w: WorldSeed) => void): WorldSeed {
   const w = defaultWorld()
@@ -96,7 +97,7 @@ test.describe('a near-miss card on Tonight', () => {
 
   test('offers to list the one bottle it names, beside the card and outside its link', async ({ page, bar }) => {
     await page.goto('/tonight')
-    await expect(heading(page, 'One bottle away · 6')).toBeVisible()
+    await expect(heading(page, 'One bottle away · 7')).toBeVisible()
     await expect(heading(page, 'To buy · 0')).toBeVisible()
 
     for (const [drink, bottle] of NEAR) {
@@ -182,7 +183,7 @@ test.describe('a bottle two near-miss cards wait on', () => {
 
   test('reads Listed on both cards after one tap', async ({ page, bar }) => {
     await page.goto('/tonight')
-    await expect(heading(page, 'One bottle away · 6')).toBeVisible()
+    await expect(heading(page, 'One bottle away · 7')).toBeVisible()
     for (const drink of ['Gimlet', 'Gin Tonic']) {
       await expect(item(page, drink).getByRole('link')).toContainText('One bottle away: Gin')
     }
@@ -201,7 +202,8 @@ test.describe('a drink the server also pours is not one bottle away (chrispezza/
   // The default shelf: the Whiskey Sour pours with its optional egg white off
   // the shelf, and the server also counts it one bottle away. The client trims
   // the server's candidates (maintainer decision on #19): the drink is not in
-  // the section, and neither count includes it.
+  // the section, and neither count includes it. The count is 7 with the
+  // Penicillin, which the two-away candidates bring in (chrispezza/barback#219).
   test('is left out of the section, its count and the status line', async ({ page }) => {
     const answered = page.waitForResponse((r) => {
       const url = new URL(r.url())
@@ -221,10 +223,10 @@ test.describe('a drink the server also pours is not one bottle away (chrispezza/
     expect(body.data.find((c) => c.id === C.whiskeySour)).toMatchObject({ in_shelf: true })
     expect(body.meta.total).toBe(7)
 
-    await expect(heading(page, 'One bottle away · 6')).toBeVisible()
+    await expect(heading(page, 'One bottle away · 7')).toBeVisible()
     await expect(item(page, 'Whiskey Sour')).toHaveCount(0)
     await expect(addToList(item(page, 'Negroni'), 'Campari')).toBeVisible()
-    await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 6 one bottle away · 0 to buy')
+    await expect(page.locator('.bar-status')).toHaveText('You can pour 5 · 7 one bottle away · 0 to buy')
   })
 })
 
@@ -257,7 +259,7 @@ test.describe('until the list has been read', () => {
   test('no card offers its bottle, nor says Listed', async ({ page, bar }) => {
     const releaseList = await hold(page, listRead)
     await page.goto('/tonight')
-    await expect(heading(page, 'One bottle away · 6')).toBeVisible()
+    await expect(heading(page, 'One bottle away · 7')).toBeVisible()
     await expect(item(page, 'Negroni').getByRole('link')).toContainText('One bottle away: Campari')
     await expect(rail(page).getByRole('heading', { name: 'To buy', exact: true })).toBeVisible()
     await expect(anyAdd(page)).toHaveCount(0)
