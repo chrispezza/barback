@@ -35,7 +35,7 @@ describe('FAMILIES tags', () => {
 
   it('are the tags the tag script creates upstream', () => {
     // scripts/tag_families.py creates one tag per key of family-assignments.json
-    // once it has popped "_comment" (tag_families.py:67), and nothing else;
+    // once it has popped "_comment" (tag_families.py:106), and nothing else;
     // §3: FamilyDef.tag "must match the API tag exactly".
     const assignments = JSON.parse(assignmentsJson) as Record<string, unknown>
     delete assignments['_comment']
