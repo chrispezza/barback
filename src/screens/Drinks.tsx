@@ -12,7 +12,14 @@ import { shelfIndex, type Cocktail, type ListResponse } from '../api/types';
 import { unlessFailed, useFamilyDrinks, useIndexPage } from '../api/unlocks';
 import { ErrorLine } from '../components/ErrorLine';
 import { FamilyPicker, useActiveFamily } from '../components/FamilyPicker';
-import { cardIngredients, familyHoldsNoDrinks, familyNextStep, matchState } from '../data/match';
+import {
+  NEAR_MISS_READ,
+  cardIngredients,
+  familyHoldsNoDrinks,
+  familyNextStep,
+  matchState,
+  trimNearMiss,
+} from '../data/match';
 import { useDebounced } from '../hooks';
 
 /**
@@ -129,8 +136,8 @@ export function Drinks() {
   }
 
   // Family stock summary (frontend-spec §6): "You can pour 8 of 23 sours · 6
-  // are one bottle away", every count the pagination total of a tag_id-filtered
-  // read. The total is a count-only read of its own: the list below carries
+  // are one bottle away", each count from a tag_id-filtered read: the drinks
+  // and the pours are its pagination total, one bottle away its trimmed set. The total is a count-only read of its own: the list below carries
   // the favourites filter, and the family's total does not.
   const hasFamilyTag = family?.tagId !== undefined;
   const familyTotal = useCocktails(barId, { tag_id: family?.tagId }, 1, hasFamilyTag);
@@ -140,15 +147,27 @@ export function Drinks() {
     1,
     hasFamilyTag,
   );
+  // One bottle away is the server's candidates trimmed to the cards that name
+  // exactly one missing bottle (chrispezza/barback#19), so it is read whole and
+  // counted after the trim, as Tonight counts it.
   const familyNearMiss = useCocktails(
     barId,
     { missing_ingredients: 1, tag_id: family?.tagId },
-    1,
+    NEAR_MISS_READ,
     hasFamilyTag,
   );
+  // GET /cocktails carries no variant flags: a card reads a held child brand
+  // off the shelf (chrispezza/barback#20). Only off a shelf that answered: a
+  // refetch that failed leaves the last answer in hand, and a brand taken off
+  // the shelf since would still read as held. Without it a card reads its own
+  // line flags (chrispezza/barback#104).
+  const shelf = useShelf(barId);
+  const shelfRead = unlessFailed(shelf);
+  const shelfIdx = shelfRead ? shelfIndex(shelfRead.data) : undefined;
+  const nearMissRead = familyNearMiss.isPlaceholderData ? undefined : unlessFailed(familyNearMiss);
+  const nearMiss = nearMissRead ? trimNearMiss(nearMissRead.data, shelfIdx).length : undefined;
   const total = countOf(familyTotal);
   const canMake = countOf(familyCanMake);
-  const nearMiss = countOf(familyNearMiss);
   // A family that holds no drinks states no "0 of 0": the header says so, and
   // where to go instead (frontend-spec §5 "Empty states are directive";
   // chrispezza/barback#74).
@@ -166,14 +185,6 @@ export function Drinks() {
 
   const lastPage = listed?.meta?.last_page ?? 1;
 
-  // GET /cocktails carries no variant flags: a card reads a held child brand
-  // off the shelf (chrispezza/barback#20). Only off a shelf that answered: a
-  // refetch that failed leaves the last answer in hand, and a brand taken off
-  // the shelf since would still read as held. Without it a card reads its own
-  // line flags (chrispezza/barback#104).
-  const shelf = useShelf(barId);
-  const shelfRead = unlessFailed(shelf);
-  const shelfIdx = shelfRead ? shelfIndex(shelfRead.data) : undefined;
   // The index draws on the list, the shelf its cards are read against, and,
   // under a family, its three counts. One line for whatever failed, and Retry
   // asks for each of them again, or the list comes back alone: the cards

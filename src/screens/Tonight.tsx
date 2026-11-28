@@ -42,7 +42,7 @@ import {
   restockSuggestions,
   staplesToQueue,
 } from '../data/buy-next';
-import { cardIngredients, familyNextStep, oneBottleAway } from '../data/match';
+import { NEAR_MISS_READ, cardIngredients, familyNextStep, oneBottleAway, trimNearMiss } from '../data/match';
 import { STAPLE_SLUGS } from '../data/staples';
 import { useDebounced } from '../hooks';
 
@@ -140,6 +140,9 @@ function pourEmptyState(
   return familyActive ? 'family' : 'bar';
 }
 
+/** The most near-miss cards the section lays out; its count is of the whole trimmed set. */
+const NEAR_MISS_SHOWN = 24;
+
 /** The family empty state's line where no bottle can be named (chrispezza/barback#72). */
 const FAMILY_NAMES_NONE = 'None is one bottle away either — browse them to see what they call for.';
 
@@ -202,7 +205,15 @@ export function Tonight() {
     family !== undefined && (family.tagId !== undefined || familyPending) ? family.def.plural : undefined;
 
   const canMake = useCocktails(barId, { on_shelf: true, ...familyFilter }, 24, !familyPending);
-  const nearMiss = useCocktails(barId, { missing_ingredients: 1, ...familyFilter }, 24, !familyPending);
+  // The server's one-away candidates, read whole so the section's count is of
+  // the trimmed set (chrispezza/barback#19). Without a family it is the same
+  // read as the status line's below, under the same key: one request.
+  const nearMiss = useCocktails(
+    barId,
+    { missing_ingredients: 1, ...familyFilter },
+    NEAR_MISS_READ,
+    !familyPending,
+  );
   const profileQuery = useProfile();
   const profile = profileQuery.data;
   const shoppingList = useShoppingList(barId, profile?.id);
@@ -235,9 +246,6 @@ export function Tonight() {
   const canMakeAnswer = answerOf(canMake);
   const canMakeTotal = canMakeAnswer?.meta?.total;
   const pourCards = canMakeAnswer?.data ?? [];
-  const nearMissAnswer = answerOf(nearMiss);
-  const nearMissTotal = nearMissAnswer?.meta?.total;
-  const nearMissCards = nearMissAnswer?.data ?? [];
 
   const listItems = shoppingList.data?.data ?? [];
   // A list Tonight cannot read, whichever read failed, is shown as the stamped
@@ -270,7 +278,7 @@ export function Tonight() {
   // Dashboard lead: whole-bar counts, deliberately unscoped by family — the
   // line is the bar's status; the scoped story is told by the sections below.
   const barCanMake = useCocktails(barId, { on_shelf: true }, 1);
-  const barNearMiss = useCocktails(barId, { missing_ingredients: 1 }, 1);
+  const barNearMiss = useCocktails(barId, { missing_ingredients: 1 }, NEAR_MISS_READ);
   const statusReady =
     barCanMake.data?.meta !== undefined &&
     barNearMiss.data?.meta !== undefined &&
@@ -310,6 +318,18 @@ export function Tonight() {
   // failed, with an older answer in hand or none, says so where they go
   // instead (ADR-007 Consequences).
   const suggestionsReady = listKnown && shelfAnswer !== undefined;
+
+  // One bottle away is the server's candidates trimmed to the cards that name
+  // exactly one missing bottle (trimNearMiss; chrispezza/barback#19): a drink
+  // the server also pours is not in the section, and every count states what
+  // is left. The trim reads the shelf once it has answered, and the line flags
+  // and the server's in_shelf until then, which already drop what it pours.
+  const nearMissAnswer = answerOf(nearMiss);
+  const nearMissSet = nearMissAnswer ? trimNearMiss(nearMissAnswer.data, shelfIdx) : undefined;
+  const nearMissTotal = nearMissSet?.length;
+  const nearMissCards = nearMissSet?.slice(0, NEAR_MISS_SHOWN) ?? [];
+  const barNearMissTotal =
+    barNearMiss.data !== undefined ? trimNearMiss(barNearMiss.data.data, shelfIdx).length : undefined;
 
   // What the pour section says when nothing pours (frontend-spec §5 "Empty
   // states are directive", §6 family-aware empty states). A bare shelf is a
@@ -527,7 +547,7 @@ export function Tonight() {
             <>
               You can pour{' '}
               <a href="#pour"><strong>{barCanMake.data?.meta?.total}</strong></a> ·{' '}
-              <a href="#near"><strong>{barNearMiss.data?.meta?.total}</strong></a> one bottle away ·{' '}
+              <a href="#near"><strong>{barNearMissTotal}</strong></a> one bottle away ·{' '}
               <a href="#buy"><strong>{listItems.length}</strong></a> to buy
             </>
           ) : (
