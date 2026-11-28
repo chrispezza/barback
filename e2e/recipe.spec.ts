@@ -166,7 +166,8 @@ test.describe('stock colouring from the show endpoint (§2, §9)', () => {
   test("Penicillin's Islay Scotch line reads stocked through Laphroaig 10 on the shelf", async ({ page }) => {
     const shown = page.waitForResponse((r) => r.url().endsWith('/bar/api/cocktails/penicillin-1'))
     await openRecipe(page, 'penicillin-1', 'Penicillin')
-    // The exact flag is false; the variant flag carries it (isStocked ORs the four).
+    // The exact flag is false. Islay Scotch is Laphroaig 10's direct parent,
+    // which the matcher credits, and so does the shelf rule isStocked applies.
     const body = (await (await shown).json()) as ShowBody
     expect(entryFor(body, I.islayScotch)).toMatchObject({ in_shelf: false, in_shelf_as_variant: true })
 
@@ -180,6 +181,22 @@ test.describe('stock colouring from the show endpoint (§2, §9)', () => {
     await expect(missingLine(page)).toHaveText('One bottle away: Honey syrup')
     await expect(missingLine(page).locator('em')).toHaveText('Honey syrup')
     await expect(addMissing(page)).toBeVisible()
+  })
+
+  test("Rob Roy's Scotch whisky line reads missing, as the matcher counts it, though the any-depth flag is set", async ({ page }) => {
+    // Rob Roy calls Scotch whisky, Laphroaig 10's grandparent: neither its
+    // parent nor its root, so the matcher leaves the line unmatched and the
+    // drink does not pour, while show's in_shelf_as_variant reaches any depth.
+    // The matcher wins (maintainer decision on chrispezza/barback#20, (a)).
+    const shown = page.waitForResponse((r) => r.url().endsWith('/bar/api/cocktails/rob-roy-1'))
+    await openRecipe(page, 'rob-roy-1', 'Rob Roy')
+    const body = (await (await shown).json()) as ShowBody
+    expect(entryFor(body, I.scotch)).toMatchObject({ in_shelf: false, in_shelf_as_variant: true })
+
+    await expectGap(line(page, 'Scotch whisky'))
+    await expectStocked(line(page, 'Sweet vermouth'))
+    await expect(addToList(page, 'Scotch whisky')).toBeVisible()
+    await expect(missingLine(page)).toHaveText('One bottle away: Scotch whisky')
   })
 
   test('a substitute on the shelf stocks the line it stands in for', async ({ page, bar }) => {

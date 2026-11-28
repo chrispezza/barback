@@ -244,7 +244,12 @@ export function DrinkDetail({ slug }: { slug: string }) {
   // Curated template first; otherwise the skeleton read off the recipe, so the
   // signature element leads every recipe, not just the curated few.
   const ratio = ratioForSlug(cocktail.slug) ?? deriveRatio(cocktail);
-  const missing = cocktail.ingredients.filter((i) => !isStocked(i) && !i.optional);
+  // A line is stocked by the matcher's rule once the shelf is known, not by
+  // the any-depth variant flag (chrispezza/barback#20, (a)): the lines never
+  // read all stocked on a drink the server says does not pour.
+  const shelfAnswer = unlessFailed(shelf);
+  const shelfIdx = shelfAnswer ? shelfIndex(shelfAnswer.data) : undefined;
+  const missing = cocktail.ingredients.filter((i) => !isStocked(i, shelfIdx) && !i.optional);
   const listed = new Set(
     shoppingList.data?.data.map((item) => item.ingredient.id) ?? [],
   );
@@ -270,8 +275,6 @@ export function DrinkDetail({ slug }: { slug: string }) {
   // and its Retry asks again for whichever failed (ADR-007 Consequences;
   // chrispezza/barback#144). A shelf that failed beside no card leaves
   // nothing to say.
-  const shelfAnswer = unlessFailed(shelf);
-  const shelfIdx = shelfAnswer ? shelfIndex(shelfAnswer.data) : undefined;
   const similarCards = unlessFailed(similar)?.slice(0, 4) ?? [];
   const similarFailed = similar.isError || (shelf.isError && similarCards.length > 0);
   const retrySimilar = () => {
@@ -307,7 +310,7 @@ export function DrinkDetail({ slug }: { slug: string }) {
 
       <ul class="recipe-ingredients">
         {cocktail.ingredients.map((entry) => {
-          const isMissing = !isStocked(entry) && !entry.optional;
+          const isMissing = !isStocked(entry, shelfIdx) && !entry.optional;
           const isListed = listed.has(entry.ingredient.id);
           return (
             <li key={entry.ingredient.id} class="recipe-ing-row" data-ingredient-id={entry.ingredient.id}>

@@ -67,7 +67,7 @@ filtering applies to Tonight sections natively.
 | Browse + family filter | `GET /cocktails?filter[tag_id]=<family tag ids>` (paginated) |
 | Search-as-you-type | Meilisearch direct with `search_token` (ADR-004) |
 | Recipe detail | `GET /cocktails/{id}` (`include=ingredients` variants as needed) |
-| Per-ingredient stock color | native: each ingredient entry carries `in_shelf` plus `in_shelf_as_variant` / `_as_substitute` / `_as_complex_ingredient`; the client's `isStocked()` ORs them for parity with upstream shelf matching, which counts descendants when `is_specified` is false (verified live against v5.15.3) |
+| Per-ingredient stock color | by the upstream matcher's rule, so no screen paints a drink's lines stocked while the server says it doesn't pour: a line is stocked when held exactly (`in_shelf`), through a substitute or complex ingredient (`_as_substitute` / `_as_complex_ingredient`, show only), or, when it isn't `is_specified`, when a held ingredient's **direct parent or root** is the line's ingredient (read off the shelf's `materialized_path`). The matcher credits no intermediate ancestor (`CocktailService.php:281-288` at v5.15.3); show's `in_shelf_as_variant` reaches any depth, so the client uses it only while the shelf isn't known. Maintainer decision on #20, (a) |
 | Favorite | `POST /cocktails/{id}/toggle-favorite` |
 | Similar drinks | `GET /cocktails/{id}/similar` |
 

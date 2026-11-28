@@ -161,6 +161,19 @@ describe('isStocked with the shelf, on the index shape', () => {
     expect(isStocked(specified, shelfOf(m))).toBe(false)
   })
 
+  it('does not count an intermediate ancestor on the show shape either, where the any-depth flag would', () => {
+    const m = model()
+    // On show, Rob Roy's Scotch whisky line carries in_shelf_as_variant: the
+    // display flag reaches any depth (HasManyDescendants.php 27-41 at
+    // v5.15.3), while the matcher does not, so the drink does not pour. The
+    // matcher's rule wins once the shelf is known (maintainer decision on
+    // chrispezza/barback#20, option (a)): no screen paints Rob Roy's lines
+    // stocked while it says Rob Roy does not pour.
+    const scotch = line(m, C.robRoy, I.scotch, 'show')
+    expect(scotch).toMatchObject({ in_shelf: false, in_shelf_as_variant: true })
+    expect(isStocked(scotch, shelfOf(m))).toBe(false)
+  })
+
   it('reads the line flags alone while the shelf is not known', () => {
     expect(isStocked(line(model(), C.penicillin, I.islayScotch, 'index'))).toBe(false)
   })

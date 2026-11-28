@@ -109,14 +109,25 @@ export function shelfIndex(
  * passes the `shelf` too, and a held child brand then counts by the matcher's
  * own rule (see ShelfIndex). Substitutes and complex ingredients stay
  * invisible on those endpoints.
+ *
+ * A held descendant counts by the matcher's rule whenever the shelf is known,
+ * on every shape: `in_shelf_as_variant` reaches any depth
+ * (HasManyDescendants.php 27-41 at v5.15.3) where the matcher reaches only the
+ * direct parent or the root, so on show it would paint a line stocked that the
+ * matcher leaves unmatched (Rob Roy, a Scotch whisky line, Laphroaig 10 two
+ * levels down). The matcher wins (maintainer decision on chrispezza/barback#20,
+ * option (a)). The flag stands in only while the shelf is not known.
  */
 export function isStocked(entry: CocktailIngredientEntry, shelf?: ShelfIndex): boolean {
+  const heldDescendant =
+    shelf === undefined
+      ? entry.in_shelf_as_variant === true
+      : !entry.is_specified && shelf.parentsAndRoots.has(entry.ingredient.id);
   return (
     entry.in_shelf ||
-    entry.in_shelf_as_variant === true ||
+    heldDescendant ||
     entry.in_shelf_as_substitute === true ||
-    entry.in_shelf_as_complex_ingredient === true ||
-    (shelf !== undefined && !entry.is_specified && shelf.parentsAndRoots.has(entry.ingredient.id))
+    entry.in_shelf_as_complex_ingredient === true
   );
 }
 
