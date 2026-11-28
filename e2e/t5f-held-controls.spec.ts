@@ -185,10 +185,16 @@ test.describe('a near miss’s List it whose write failed (#159)', () => {
       .locator('#near')
       .getByRole('listitem')
       .filter({ has: page.getByRole('link', { name: /^Negroni/ }) })
+    const listReads = bar.calls('GET', /^\/users\/\d+\/shopping-list$/).length
     bar.fail(/\/shopping-list\/batch-store$/, { method: 'POST', times: 1 })
     await negroni.getByRole('button', { name: 'List it: Campari', exact: true }).focus()
     await page.keyboard.press('Enter')
-    // The write is refused: the action stands, and holds the focus.
+    // The write is refused and said so; once the list is read back the hold
+    // ends, the action stands, and it holds the focus.
+    await expect(page.locator('.toast-host')).toContainText('The list didn’t take that change.')
+    await expect
+      .poll(() => bar.calls('GET', /^\/users\/\d+\/shopping-list$/).length, { timeout: 10_000 })
+      .toBeGreaterThan(listReads)
     await expect(negroni.getByRole('button', { name: 'List it: Campari', exact: true })).not.toHaveAttribute(
       'aria-disabled',
       { timeout: 10_000 },
