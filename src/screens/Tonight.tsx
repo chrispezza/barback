@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
 import { useLocation } from 'preact-iso';
 import { Button } from '@ds/core/Button';
 import { DrinkCard } from '@ds/drinks/DrinkCard';
@@ -26,6 +27,7 @@ import { useIngredientSearch } from '../api/search';
 import { unlessFailed, useFamilyDrinks, useUnlockCounts, type FamilyDrinks } from '../api/unlocks';
 import { FamilyPicker, focusAllFamilies, useActiveFamily } from '../components/FamilyPicker';
 import { ErrorLine } from '../components/ErrorLine';
+import { headingTargets, screenTargets, useFocusOnLeave } from '../components/focus';
 import { showToast } from '../components/toasts';
 import { ShoppingRow } from '../components/ShoppingRow';
 import {
@@ -49,21 +51,144 @@ import { useDebounced } from '../hooks';
 /** On one column the pour stack is capped; this many cards show before "Show all". */
 const POUR_PREVIEW = 4;
 
+// A list action is held while a list write is out with aria-disabled, never
+// disabled: Chromium blurs a focused button that gains the disabled attribute,
+// and the focus does not come back when it is removed (ADR-003 Consequences:
+// focus handled deliberately; chrispezza/barback#159). aria-disabled does not
+// stop a press, so the press is turned away where it lands (listIt, the
+// chips). The design system's Button styles only :disabled, so a held action
+// still looks live: chrispezza/barback#158, the design system's to settle. As
+// the recipe's list actions are held (DrinkDetail.tsx).
+//
+// An action the answer takes away goes with the focus. A suggestion row the
+// list now claims hands it to the List it now in its place in its group, else
+// the one before it, else the headings above; Buy next, when nothing follows
+// its pick, to the rail's first heading, To buy.
+
+/**
+ * Where the focus goes when a suggestion row leaves with it, worked out after
+ * the commit that took it: the row now at its place in its group, else the
+ * row before that place, then the headings above it (its group's, To buy).
+ */
+function suggestionFocusPlan(row: HTMLElement): () => HTMLElement[] {
+  const group = row.closest<HTMLElement>('.restock-section');
+  const at = group ? [...group.querySelectorAll('.restock-row')].indexOf(row) : -1;
+  const headings = headingTargets(row);
+  return () => {
+    const rows = group?.isConnected ? [...group.querySelectorAll<HTMLElement>('.restock-row')] : [];
+    const actions = [rows[at], rows[at - 1]]
+      .map((r) => r?.querySelector<HTMLElement>('button'))
+      .filter((b): b is HTMLElement => b != null);
+    return [...actions, ...headings];
+  };
+}
+
+/** One row of a suggestion group (For your favorites, Restock next). */
+function SuggestionRow({ children }: { children: ComponentChildren }) {
+  const row = useRef<HTMLDivElement>(null);
+  useFocusOnLeave(row, suggestionFocusPlan);
+  return (
+    <div class="restock-row" ref={row}>
+      {children}
+    </div>
+  );
+}
+
+/** Buy next, when nothing follows its pick: the rail's first heading, then the screen. */
+function buyNextFocusPlan(card: HTMLElement): () => HTMLElement[] {
+  const rail = card.closest<HTMLElement>('aside');
+  const doc = card.ownerDocument;
+  return () => [...(rail?.querySelectorAll<HTMLElement>('h2') ?? []), ...screenTargets(doc)];
+}
+
+/** A near miss's action, when the list can no longer be read: the headings above it. */
+function nearMissFocusPlan(box: HTMLElement): () => HTMLElement[] {
+  const headings = headingTargets(box);
+  return () => headings;
+}
+
+/**
+ * A near miss's action: List it, replaced by the word Listed once the list is
+ * read back. Listed is not a control, so the focus would fall to <body> with
+ * the button; a press from here puts it on Listed instead, made focusable for
+ * the purpose (tabIndex -1, never a Tab stop) with no ring of its own, as the
+ * recipe's Listed is (DrinkDetail.tsx). Only focus that fell is moved, and
+ * only after a press here.
+ */
+function NearMissAction({
+  bottle,
+  listed,
+  held,
+  onList,
+}: {
+  bottle: string;
+  listed: boolean;
+  held: boolean;
+  onList: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const pressed = useRef(false);
+  // The write is held until the list it changed is read back (onSettled in
+  // useShoppingMutation waits for that read), so once the hold ends the
+  // bottle is listed or it is not. Not listed (the write was refused, or the
+  // read failed), nothing will replace the action: the press is let go, so a
+  // listing made later from elsewhere pulls no focus here.
+  useLayoutEffect(() => {
+    if (!pressed.current) return;
+    if (!listed) {
+      if (!held) pressed.current = false;
+      return;
+    }
+    pressed.current = false;
+    const doc = box.current?.ownerDocument;
+    if (doc && doc.activeElement !== null && doc.activeElement !== doc.body) return;
+    box.current?.querySelector<HTMLElement>('.listed-mark')?.focus({ preventScroll: true, focusVisible: false });
+  }, [listed, held]);
+  // A list that can no longer be read takes the action away (listKnown): the
+  // focus goes to the headings above it.
+  useFocusOnLeave(box, nearMissFocusPlan);
+  return (
+    <div ref={box}>
+      {listed ? (
+        <span class="listed-mark" tabIndex={-1}>
+          Listed
+        </span>
+      ) : (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-disabled={held ? 'true' : undefined}
+          aria-label={`List it: ${bottle}`}
+          onClick={() => {
+            if (held) return;
+            pressed.current = true;
+            onList();
+          }}
+        >
+          List it
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** The one bottle to buy next, with its reason in the aside voice. */
 function BuyNextCard({
   id,
   name,
   reason,
-  disabled,
+  held,
   onList,
 }: {
   id: number;
   name: string;
   reason?: string;
-  disabled: boolean;
+  held: boolean;
   onList: () => void;
 }) {
   const barId = useBarId();
+  const card = useRef<HTMLElement>(null);
+  useFocusOnLeave(card, buyNextFocusPlan);
   // A count whose read failed is not known, the last one in hand included
   // (unlessFailed): the card gives the ranking as its reason, as before the
   // count answers.
@@ -74,7 +199,7 @@ function BuyNextCard({
       ? `opens ${unlocks} drink${unlocks === 1 ? '' : 's'} tonight`
       : 'ranked highest for your shelf');
   return (
-    <section class="buy-next">
+    <section class="buy-next" ref={card}>
       <MatchHeader label="Buy next" align="left" />
       <div class="buy-next-card">
         <div class="buy-next-main">
@@ -86,7 +211,7 @@ function BuyNextCard({
             the card surface, 4.46:1: brass never carries small copy on a
             card, and every text pair passes AA (the design system's
             "Visual foundations"; WCAG 1.4.3). */}
-        <Button variant="primary" size="sm" disabled={disabled} onClick={onList}>
+        <Button variant="primary" size="sm" aria-disabled={held ? 'true' : undefined} onClick={onList}>
           List it
         </Button>
       </div>
@@ -165,25 +290,25 @@ function familyEmptyBody(
 function RestockRow({
   suggestion,
   onList,
-  disabled,
+  held,
 }: {
   suggestion: RecommendedIngredient;
   onList: () => void;
-  disabled: boolean;
+  held: boolean;
 }) {
   const barId = useBarId();
   // No count whose read failed (unlessFailed), as a To buy row states none.
   const unlocks = unlessFailed(useIngredientUnlocks(barId, suggestion.id));
   return (
-    <div class="restock-row">
+    <SuggestionRow>
       <span class="restock-name">{suggestion.name}</span>
       {unlocks !== undefined && unlocks > 0 && (
         <span class="restock-unlocks">unlocks {unlocks}</span>
       )}
-      <Button size="sm" variant="ghost" disabled={disabled} onClick={onList}>
+      <Button size="sm" variant="ghost" aria-disabled={held ? 'true' : undefined} onClick={onList}>
         List it
       </Button>
-    </div>
+    </SuggestionRow>
   );
 }
 
@@ -369,6 +494,8 @@ export function Tonight() {
   // Listing a bottle from a suggestion moves it out of that group and into the
   // list — off-screen on a phone — so every "List it" leaves a receipt.
   function listIt(id: number, name: string) {
+    // Held while a list write is out: the press is turned away here (#159).
+    if (shoppingMutation.isPending) return;
     shoppingMutation.mutate(
       { ingredientIds: [id], action: 'add' },
       { onSuccess: () => showToast({ message: `${name} — listed.` }) },
@@ -689,21 +816,12 @@ export function Tonight() {
                       not marks), and its name starts with them before naming
                       the bottle, so the label is in the name (WCAG 2.5.3). */}
                   {listKnown && bottle !== undefined && (
-                    <div>
-                      {listedIds.has(bottle.id) ? (
-                        <span class="listed-mark">Listed</span>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={shoppingMutation.isPending}
-                          aria-label={`List it: ${bottle.name}`}
-                          onClick={() => listIt(bottle.id, bottle.name)}
-                        >
-                          List it
-                        </Button>
-                      )}
-                    </div>
+                    <NearMissAction
+                      bottle={bottle.name}
+                      listed={listedIds.has(bottle.id)}
+                      held={shoppingMutation.isPending}
+                      onList={() => listIt(bottle.id, bottle.name)}
+                    />
                   )}
                 </li>
               );
@@ -717,7 +835,7 @@ export function Tonight() {
               id={buyNext.id}
               name={buyNext.name}
               reason={buyNext.reason}
-              disabled={shoppingMutation.isPending}
+              held={shoppingMutation.isPending}
               onList={() => listIt(buyNext.id, buyNext.name)}
             />
           )}
@@ -776,12 +894,13 @@ export function Tonight() {
                         key={hit.id}
                         label={hit.name}
                         state={isListed ? 'have' : 'default'}
-                        disabled={shoppingMutation.isPending}
-                        onToggle={() =>
-                          isListed
-                            ? dropFromList(hit.id)
-                            : shoppingMutation.mutate({ ingredientIds: [hit.id], action: 'add' })
-                        }
+                        aria-disabled={shoppingMutation.isPending ? 'true' : undefined}
+                        onToggle={() => {
+                          // Held while a list write is out (#159).
+                          if (shoppingMutation.isPending) return;
+                          if (isListed) dropFromList(hit.id);
+                          else shoppingMutation.mutate({ ingredientIds: [hit.id], action: 'add' });
+                        }}
                       />
                     );
                   })}
@@ -833,7 +952,7 @@ export function Tonight() {
                 <section class="restock-section">
                   <MatchHeader label="For your favorites" align="left" tone="gap" />
                   {favoriteNeedsShown.map((f) => (
-                    <div class="restock-row" key={f.id}>
+                    <SuggestionRow key={f.id}>
                       <span class="restock-name">{f.name}</span>
                       <span class="restock-unlocks">
                         in {f.count} favorite{f.count === 1 ? '' : 's'}
@@ -841,12 +960,12 @@ export function Tonight() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        disabled={shoppingMutation.isPending}
+                        aria-disabled={shoppingMutation.isPending ? 'true' : undefined}
                         onClick={() => listIt(f.id, f.name)}
                       >
                         List it
                       </Button>
-                    </div>
+                    </SuggestionRow>
                   ))}
                 </section>
               )}
@@ -858,7 +977,7 @@ export function Tonight() {
                     <RestockRow
                       key={s.id}
                       suggestion={s}
-                      disabled={shoppingMutation.isPending}
+                      held={shoppingMutation.isPending}
                       onList={() => listIt(s.id, s.name)}
                     />
                   ))}
