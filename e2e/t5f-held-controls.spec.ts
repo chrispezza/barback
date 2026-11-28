@@ -175,6 +175,37 @@ test.describe('the rail’s List it (#159)', () => {
   })
 })
 
+test.describe('a near miss’s List it whose write failed (#159)', () => {
+  test.use({ world: stocked() })
+
+  test('pulls no focus when its bottle is listed later from elsewhere', async ({ page, bar }) => {
+    await page.goto('/tonight')
+    await expect(rail(page).locator('.restock-name')).toHaveText(['Tequila', 'Vodka', 'Cointreau', 'Campari'])
+    const negroni = page
+      .locator('#near')
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('link', { name: /^Negroni/ }) })
+    bar.fail(/\/shopping-list\/batch-store$/, { method: 'POST', times: 1 })
+    await negroni.getByRole('button', { name: 'List it: Campari', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    // The write is refused: the action stands, and holds the focus.
+    await expect(negroni.getByRole('button', { name: 'List it: Campari', exact: true })).not.toHaveAttribute(
+      'aria-disabled',
+      { timeout: 10_000 },
+    )
+    await expect(negroni.getByRole('button', { name: 'List it: Campari', exact: true })).toBeFocused()
+
+    // Campari is listed from its Restock next row instead.
+    await restockRow(page, 'Campari').getByRole('button', { name: 'List it' }).focus()
+    await page.keyboard.press('Enter')
+
+    await expect(restockRow(page, 'Campari')).toHaveCount(0, { timeout: 10_000 })
+    await expect(negroni.getByText('Listed', { exact: true })).toBeVisible()
+    expect(await focusIsOn(page), 'the focus once Campari’s row is gone').toBe('BUTTON List it')
+    await expect(rail(page).locator('.restock-row').getByRole('button', { name: 'List it' }).last()).toBeFocused()
+  })
+})
+
 /** Forty more drinks, so the Index (50 a page) reads two pages. */
 function twoPages(): WorldSeed {
   const w = defaultWorld()
